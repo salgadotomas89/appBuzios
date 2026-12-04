@@ -5,7 +5,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>pt-BR</string>
 	<key>CFBundleDisplayName</key>
 	<string>Búzios Flow</string>
 	<key>CFBundleExecutable</key>
@@ -34,11 +34,9 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Búzios Flow usa la cámara para que los proveedores fotografíen sus ofertas.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>O Búzios Flow usa a câmera para que os fornecedores fotografem suas ofertas.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Búzios Flow abre tu galería para que elijas fotos de tus ofertas.</string>
+	<string>O Búzios Flow abre sua galeria para que você escolha fotos das suas ofertas.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

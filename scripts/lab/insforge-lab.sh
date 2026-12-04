@@ -56,7 +56,10 @@ stop
 # InsForge rechaza servidores SMTP en rangos privados (anti-SSRF). La red del laboratorio usa 198.18.0.0/24 (RFC 2544,
 # reservado para pruebas, no está en esa lista ni sale a Internet) para que acepte a Mailpit por su IP fija.
 docker network create --subnet 198.18.0.0/24 "$project" >/dev/null
-run() { name=$1; shift; docker run -d --name "$project-$name" --network "$project" --network-alias "$name" "$@" >/dev/null; }
+# La VM de Docker se comparte con otros proyectos y no tiene swap: cada contenedor lleva un tope de memoria para que,
+# si el laboratorio se queda corto, el que caiga sea uno de los suyos y no un contenedor ajeno.
+mem_limit() { case $1 in postgres) echo 640m ;; insforge) echo 768m ;; postgrest) echo 160m ;; *) echo 96m ;; esac; }
+run() { name=$1; shift; docker run -d --name "$project-$name" --memory "$(mem_limit "$name")" --network "$project" --network-alias "$name" "$@" >/dev/null; }
 run postgres -p 127.0.0.1:47432:5432 -v "$project-pgdata:/var/lib/postgresql/data" \
   -v "$lab/db/db-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro" -v "$lab/db/jwt.sql:/docker-entrypoint-initdb.d/02-jwt.sql:ro" \
   -v "$lab/db/postgresql.conf:/etc/postgresql/postgresql.conf:ro" \
