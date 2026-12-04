@@ -95,3 +95,15 @@ test('release says the catalog failed and retries instead of falling back to sam
   expect(hasText(root, 'No se pudieron cargar las ofertas. Revisa tu conexión.')).toBe(false);
   expect(hasText(root, '1 experiencias para descubrir')).toBe(true);
 });
+
+test('an empty published catalog says offers are coming, shows the brand and no empty sections', async () => {
+  mocked.listSharedOffers.mockResolvedValue([]);
+  mocked.listPublishedAvailability.mockResolvedValue([]);
+  const root = await renderApp();
+
+  expect(hasText(root, 'Las primeras ofertas llegan pronto')).toBe(true);
+  expect(hasText(root, '0 experiencias para descubrir')).toBe(false);
+  expect(hasText(root, 'Ideas para tu viaje')).toBe(false);
+  expect(hasText(root, 'BÚZIOS FLOW')).toBe(true);
+  expect(hasText(root, 'CONNECTICAL')).toBe(false);
+});

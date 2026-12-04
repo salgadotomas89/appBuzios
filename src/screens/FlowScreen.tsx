@@ -53,6 +53,7 @@ const copy = {
     title: 'Tu viaje a Búzios',
     location: 'Búzios, Brasil · organiza antes de llegar',
     offerSummary: 'experiencias para descubrir',
+    comingSoon: 'Las primeras ofertas llegan pronto',
     savings: 'Hasta',
     categories: 'Elige tu plan',
     featured: 'Ideas para tu viaje',
@@ -165,6 +166,7 @@ const copy = {
     title: 'Sua viagem a Búzios',
     location: 'Búzios, Brasil · planeje antes de chegar',
     offerSummary: 'experiências para descobrir',
+    comingSoon: 'As primeiras ofertas chegam em breve',
     savings: 'Até',
     categories: 'Escolha seu passeio',
     featured: 'Ideias para sua viagem',
@@ -277,6 +279,7 @@ const copy = {
     title: 'Your trip to Búzios',
     location: 'Búzios, Brazil · plan before you arrive',
     offerSummary: 'experiences to discover',
+    comingSoon: 'The first offers are coming soon',
     savings: 'Up to',
     categories: 'Choose your plan',
     featured: 'Ideas for your trip',
@@ -809,7 +812,7 @@ function Header({
         </Pressable>
       ) : null}
       <View style={styles.headerText}>
-        <Text style={styles.brand}>CONNECTICAL VIAGENS</Text>
+        <Text style={styles.brand}>BÚZIOS FLOW</Text>
         <Text style={styles.location}>{words.location}</Text>
       </View>
       {onLanguage ? (
@@ -876,7 +879,11 @@ function HomeView({
         <Text style={styles.heroKicker}>BÚZIOS · BRASIL</Text>
         <Text style={styles.heroTitle}>{words.title}</Text>
         <View style={styles.heroDetails}>
-          <Text style={styles.heroSummary}>{catalog.activeOffers} {words.offerSummary}</Text>
+          <Text style={styles.heroSummary}>
+            {catalog.activeOffers > 0 || catalog.source !== 'shared'
+              ? `${catalog.activeOffers} ${words.offerSummary}`
+              : words.comingSoon}
+          </Text>
           {catalog.maxDiscount > 0 ? (
             <View style={styles.savingsBadge}>
               <Text style={styles.savingsText}>{words.savings} {catalog.maxDiscount}%</Text>
@@ -903,15 +910,19 @@ function HomeView({
           </Pressable>
         ))}
       </View>
-      <SectionHeading title={words.featured} trailing="BRL" />
-      <View style={styles.offerList}>
-        {catalog.offers.slice(0, 4).map(offer => (
-          <View key={offer.id}>
-            <OfferRow offer={offer} language={language} onPress={() => onOffer(offer)} />
-            <Text style={styles.exampleCaption}>{offer.source === 'shared' ? words.sharedExample : words.example}</Text>
+      {catalog.offers.length > 0 ? (
+        <>
+          <SectionHeading title={words.featured} trailing="BRL" />
+          <View style={styles.offerList}>
+            {catalog.offers.slice(0, 4).map(offer => (
+              <View key={offer.id}>
+                <OfferRow offer={offer} language={language} onPress={() => onOffer(offer)} />
+                <Text style={styles.exampleCaption}>{offer.source === 'shared' ? words.sharedExample : words.example}</Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+        </>
+      ) : null}
       <PrimaryButton title={words.explore} onPress={onExplore} />
     </>
   );

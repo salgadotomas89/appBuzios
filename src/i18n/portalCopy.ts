@@ -39,7 +39,7 @@ export type SimulatedOutcome = 'approved' | 'rejected' | 'pending';
 export type ReservationErrorCode = keyof (typeof portalCopy)['es']['errors'];
 
 const es = {
-  kicker: 'CONNECTICAL · OPERACIONES',
+  kicker: 'BÚZIOS FLOW · OPERACIONES',
   title: 'Reservas compartidas',
   close: 'Cerrar',
   notice: 'BRL contractual · pagos de laboratorio · sin cobro real',
@@ -503,7 +503,7 @@ const es = {
 type PortalCopy = typeof es;
 
 const pt: PortalCopy = {
-  kicker: 'CONNECTICAL · OPERAÇÕES',
+  kicker: 'BÚZIOS FLOW · OPERAÇÕES',
   title: 'Reservas compartilhadas',
   close: 'Fechar',
   notice: 'BRL contratual · pagamentos de laboratório · sem cobrança real',
@@ -945,7 +945,7 @@ const pt: PortalCopy = {
 // Inglés: traducción inicial pendiente de revisión profesional. Los textos con efecto contractual
 // (cancelación, reembolsos, pagos) no se consideran aprobados en este idioma.
 const en: PortalCopy = {
-  kicker: 'CONNECTICAL · OPERATIONS',
+  kicker: 'BÚZIOS FLOW · OPERATIONS',
   title: 'Shared reservations',
   close: 'Close',
   notice: 'Contract currency BRL · lab payments · no real charges',
