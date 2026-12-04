@@ -203,3 +203,11 @@ export function matchesSearch(offer: Offer, query: string, language: Language, c
   );
   return words.every(word => haystack.includes(word));
 }
+
+// Primer día (desde hoy) con cupo libre publicado, para abrir una oferta real en una fecha que se puede reservar.
+export function firstOpenDate(freeUnitsByDate: Record<string, number> | undefined, today: string): string | undefined {
+  if (!freeUnitsByDate) return undefined;
+  return Object.keys(freeUnitsByDate)
+    .filter(date => date >= today && freeUnitsByDate[date] > 0)
+    .sort()[0];
+}

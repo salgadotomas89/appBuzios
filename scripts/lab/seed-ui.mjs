@@ -51,7 +51,8 @@ const must = (result, what) => {
 };
 
 const admin = await account('admin', 'Admin UI');
-execFileSync('sh', ['-c', `{ echo 'set role project_admin;'; sh scripts/promote-admin.sh '${admin.email}' --print-sql --apply; } | docker exec -i buziosflow-lab-postgres psql -U postgres -d insforge -qAt -v ON_ERROR_STOP=1`]);
+const extra = sql("select count(*) from public.connectical_profiles where role = 'admin'") === '0' ? '' : '--additional';
+execFileSync('sh', ['-c', `{ echo 'set role project_admin;'; sh scripts/promote-admin.sh '${admin.email}' --print-sql --apply ${extra}; } | docker exec -i buziosflow-lab-postgres psql -U postgres -d insforge -qAt -v ON_ERROR_STOP=1`]);
 
 const provider = await account('proveedor', 'Marta UI');
 const application = must(await provider.db.rpc('connectical_submit_provider_application', {

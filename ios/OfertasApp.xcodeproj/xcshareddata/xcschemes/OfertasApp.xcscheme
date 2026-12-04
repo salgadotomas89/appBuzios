@@ -38,6 +38,16 @@
                ReferencedContainer = "container:OfertasApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "35D928A47FFFBD4186F32A96"
+               BuildableName = "OfertasAppUITests.xctest"
+               BlueprintName = "OfertasAppUITests"
+               ReferencedContainer = "container:OfertasApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

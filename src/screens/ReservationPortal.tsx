@@ -811,7 +811,7 @@ export function ReservationPortal({
                   <ActionButton title={words.createQuote} onPress={createQuote} disabled={busy} />
                   {quote ? (
                     <View style={styles.quote}>
-                      <Text style={styles.helper}>{words.frozenQuote} · {quote.quote_version} · {quote.service_date}{quote.nights > 1 ? ` → ${addDays(quote.service_date, quote.nights)}` : ''}</Text>
+                      <Text style={styles.helper}>{words.frozenQuote} · {quote.service_date}{quote.nights > 1 ? ` → ${addDays(quote.service_date, quote.nights)}` : ''}</Text>
                       {quote.discount_cents ? (
                         <>
                           <MoneyRow label={words.promotions.listPrice} cents={quote.list_subtotal_cents ?? quote.subtotal_cents + quote.discount_cents} />

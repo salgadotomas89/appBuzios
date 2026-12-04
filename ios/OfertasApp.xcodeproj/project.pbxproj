@@ -10,10 +10,22 @@
 		0C80B921A6F3F58F76C31292 /* libPods-OfertasApp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-OfertasApp.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		1887B6CADDBCF480C9B35E76 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		60C77C72C605D2AA07D08EB5 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BAB5D0A33D3911870EDE0FD4 /* Foundation.framework */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		DD39D31CA3819C0A66E9065E /* BuziosFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9903D0F031C14B74BF28717E /* BuziosFlowUITests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		00E125903C60C711054D5292 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 13B07F861A680F5B00A75B9A;
+			remoteInfo = OfertasApp;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		13B07F961A680F5B00A75B9A /* OfertasApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OfertasApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -23,9 +35,12 @@
 		3B4392A12AC88292D35C810B /* Pods-OfertasApp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OfertasApp.debug.xcconfig"; path = "Target Support Files/Pods-OfertasApp/Pods-OfertasApp.debug.xcconfig"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-OfertasApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OfertasApp.release.xcconfig"; path = "Target Support Files/Pods-OfertasApp/Pods-OfertasApp.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-OfertasApp.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-OfertasApp.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6D7B6154AA7E8380451277C2 /* OfertasAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OfertasAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = OfertasApp/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = OfertasApp/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = OfertasApp/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		9903D0F031C14B74BF28717E /* BuziosFlowUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BuziosFlowUITests.swift; sourceTree = "<group>"; };
+		BAB5D0A33D3911870EDE0FD4 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -35,6 +50,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				0C80B921A6F3F58F76C31292 /* libPods-OfertasApp.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		71CCBCA55BC4FE1B0F5E83BE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				60C77C72C605D2AA07D08EB5 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -59,6 +82,7 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				5DCACB8F33CDC322A6C60F78 /* libPods-OfertasApp.a */,
+				95BACF685CA93E8A450C348C /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -78,6 +102,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				8C7747F4FAF831C3F8E6EE8B /* OfertasAppUITests */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -88,8 +113,26 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* OfertasApp.app */,
+				6D7B6154AA7E8380451277C2 /* OfertasAppUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		8C7747F4FAF831C3F8E6EE8B /* OfertasAppUITests */ = {
+			isa = PBXGroup;
+			children = (
+				9903D0F031C14B74BF28717E /* BuziosFlowUITests.swift */,
+			);
+			name = OfertasAppUITests;
+			path = OfertasAppUITests;
+			sourceTree = "<group>";
+		};
+		95BACF685CA93E8A450C348C /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				BAB5D0A33D3911870EDE0FD4 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		BBD78D7AC51CEA395F1C20DB /* Pods */ = {
@@ -125,6 +168,24 @@
 			productReference = 13B07F961A680F5B00A75B9A /* OfertasApp.app */;
 			productType = "com.apple.product-type.application";
 		};
+		35D928A47FFFBD4186F32A96 /* OfertasAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7278422DE9E8BADB523950E9 /* Build configuration list for PBXNativeTarget "OfertasAppUITests" */;
+			buildPhases = (
+				DE8DEF9B9933AAA287B6CB36 /* Sources */,
+				71CCBCA55BC4FE1B0F5E83BE /* Frameworks */,
+				18CBFCA8F412C2115BFB52E1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8842BA2FCC1F54CC53D7B4F2 /* PBXTargetDependency */,
+			);
+			name = OfertasAppUITests;
+			productName = OfertasAppUITests;
+			productReference = 6D7B6154AA7E8380451277C2 /* OfertasAppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -152,6 +213,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* OfertasApp */,
+				35D928A47FFFBD4186F32A96 /* OfertasAppUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -164,6 +226,13 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				1887B6CADDBCF480C9B35E76 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		18CBFCA8F412C2115BFB52E1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -254,7 +323,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DE8DEF9B9933AAA287B6CB36 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD39D31CA3819C0A66E9065E /* BuziosFlowUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8842BA2FCC1F54CC53D7B4F2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = OfertasApp;
+			target = 13B07F861A680F5B00A75B9A /* OfertasApp */;
+			targetProxy = 00E125903C60C711054D5292 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -314,6 +400,22 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
+		};
+		777723E15194DD87E4E889EC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				PRODUCT_BUNDLE_IDENTIFIER = org.buziosflow.lab.OfertasAppUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = OfertasApp;
+			};
+			name = Debug;
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -471,6 +573,23 @@
 			};
 			name = Release;
 		};
+		EA8C5618F4D7B74E33CE8AB6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				PRODUCT_BUNDLE_IDENTIFIER = org.buziosflow.lab.OfertasAppUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = OfertasApp;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -479,6 +598,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7278422DE9E8BADB523950E9 /* Build configuration list for PBXNativeTarget "OfertasAppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EA8C5618F4D7B74E33CE8AB6 /* Release */,
+				777723E15194DD87E4E889EC /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

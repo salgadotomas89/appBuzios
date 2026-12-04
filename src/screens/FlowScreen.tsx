@@ -22,7 +22,7 @@ import { portalCopy } from '../i18n/portalCopy';
 import { deviceLanguage, loadLanguage, saveLanguage } from '../lib/languagePreference';
 import { mapsUrl } from '../utils/maps';
 import { recommendOffers } from '../utils/recommendations';
-import { CATEGORY_ICONS, sharedOfferId, filterOffers, matchesSearch, withPromotionOn, type Catalog } from '../data/catalog';
+import { CATEGORY_ICONS, sharedOfferId, filterOffers, firstOpenDate, matchesSearch, withPromotionOn, type Catalog } from '../data/catalog';
 import { loadFavorites, saveFavorites, toggleFavorite } from '../lib/favoritesStorage';
 import { useCatalog, type CatalogSource } from '../data/useCatalog';
 import { OfferFeed } from '../components/OfferFeed';
@@ -570,7 +570,9 @@ export function FlowScreen() {
   function openOffer(offer: Offer) {
     setSelectedOfferId(offer.id);
     // Lo que el turista ya filtró en el explorador no se le vuelve a pedir.
-    setDraftDate(filterDate && filterDate >= today ? filterDate : today);
+    // Sin fecha filtrada, una oferta real abre en el primer día con cupo publicado (hoy, si lo hay): si no, el
+    // turista llegaba al portal con una fecha sin cupo y la retención fallaba.
+    setDraftDate(filterDate && filterDate >= today ? filterDate : firstOpenDate(offer.freeUnitsByDate, today) ?? today);
     setDraftQuantity(filterPeople && (offer.priceMode === 'person' || offer.priceMode === 'ticket') ? Math.min(filterPeople, 8) : 1);
     setDraftNights(1);
     setScreen('detail');
