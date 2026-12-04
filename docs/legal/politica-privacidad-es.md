@@ -108,10 +108,17 @@ ELIMINACIÓN].
 - Se rechaza mientras tengas **reservas futuras confirmadas o pendientes de pago**: cancélalas antes o contacta con
   soporte. Si eres proveedor, también se rechaza mientras tu negocio tenga reservas confirmadas o pendientes de
   pago: atiéndelas o cancélalas antes.
+- También se rechaza mientras haya **dinero por devolver** (una reserva pagada y cancelada sin reembolso completo, o
+  un cobro en revisión) o **incidencias abiertas**, tuyas o sobre reservas de tu negocio: soporte debe resolverlas
+  antes, para poder contactarte.
 - Las cuentas de administración deben perder ese rol antes.
-- Al completarse: se liberan cotizaciones y retenciones abiertas; si eres proveedor, tus ofertas dejan de publicarse
-  y tu alta de proveedor se cierra; tus datos personales del perfil se anonimizan; el acceso se desactiva y las
-  sesiones se revocan. Se conservan, sin datos personales, los registros del punto 7.
+- Al completarse: tus datos personales del perfil se anonimizan; los textos que escribiste (descripción de
+  incidencias, motivos de cancelación, datos de contacto, ubicación y descripción de tu solicitud de proveedor) se
+  sustituyen; una solicitud de proveedor pendiente se rechaza; el acceso se desactiva y las sesiones se revocan en
+  todos los dispositivos. Si eres proveedor, tus ofertas y publicaciones dejan de mostrarse, se borran la descripción
+  pública, el barrio y los enlaces a redes, y el negocio queda pausado; su nombre comercial se conserva en el
+  historial de comisiones. Las fotos de tus ofertas dejan de mostrarse al instante y sus archivos se borran en
+  [PLAZO A CONFIRMAR POR EL ABOGADO]. Se conservan, sin datos personales, los registros del punto 7.
 - Favoritos e idioma solo están en el dispositivo: desinstalar la app los borra.
 
 ## 9. Encargado de protección de datos (DPO)

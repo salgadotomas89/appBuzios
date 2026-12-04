@@ -112,7 +112,7 @@ O prestador aprovado declara e se obriga a:
 Você pode excluir a conta em **Minha conta → Excluir minha conta** (em espanhol: Mi cuenta → Eliminar mi cuenta), com confirmação expressa, ou pedir a exclusão em
 [URL DA PÁGINA DE EXCLUSÃO]. A exclusão é recusada enquanto houver reservas futuras confirmadas ou aguardando
 pagamento (cancele-as ou fale com o suporte antes) e, para prestadores, enquanto o negócio tiver reservas
-confirmadas ou aguardando pagamento. Ao excluir, as ofertas do prestador deixam de ser publicadas, os
+confirmadas ou aguardando pagamento, e também enquanto houver valores a devolver ou ocorrências abertas. Ao excluir, as ofertas do prestador deixam de ser publicadas, os
 dados pessoais do perfil são anonimizados e o acesso é desativado; registros de reservas, pagamentos e auditoria são
 mantidos sem dados pessoais pelo prazo de [PRAZO A CONFIRMAR PELO JURÍDICO]. Detalhes na Política de Privacidade.
 

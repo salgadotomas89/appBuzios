@@ -258,7 +258,7 @@ function connectical_cancel_reservation(p_reservation_id uuid, p_reason text) de
 function connectical_create_quote(p_offer_id uuid, p_service_date date, p_quantity integer, p_nights integer, p_service_fee_rate_bps integer) definer=true md5=70304d3d0c3b4a2528300318286f4521
 function connectical_create_reservation_hold(p_quote_id uuid, p_idempotency_key uuid) definer=true md5=10f9f99e57e4940d024494542a467d76
 function connectical_create_traveler_profile() definer=true md5=d8927481496d525f27b53f93bb5dd77a
-function connectical_delete_my_account(p_confirmation text) definer=true md5=dbd392c69cdb7f9d2127fd804e1698af
+function connectical_delete_my_account(p_confirmation text) definer=true md5=372d2199716a6b17eee5b6ba1817a60a
 function connectical_ensure_profile() definer=true md5=44c1de4ebceaa54a451da63af38ee75b
 function connectical_expire_holds() definer=true md5=6d0d6f87ec295badee5e054a74373773
 function connectical_expire_offer_holds(p_offer_id uuid) definer=true md5=4ead1325995c9522ecf4122e06d0d972

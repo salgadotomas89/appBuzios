@@ -131,11 +131,13 @@ app/desarrollador tal como en la ficha de Play.
 > [PRAZO A CONFIRMAR PELO JURÍDICO]; avisaremos quando a exclusão for concluída.
 >
 > **Antes de excluir:** se você tiver reservas futuras confirmadas ou aguardando pagamento, cancele-as no app ou
-> fale conosco; a exclusão não é feita enquanto existirem.
+> fale conosco; a exclusão não é feita enquanto existirem. Também não é feita enquanto houver valores a devolver ou
+> ocorrências abertas: o suporte as resolve antes.
 >
 > **O que é excluído ou anonimizado:** nome, e-mail e demais dados pessoais do perfil; o acesso é desativado e todas
-> as sessões são encerradas; cotações e bloqueios de vagas em aberto são liberados. Se você é prestador, suas
-> ofertas deixam de ser publicadas e seu cadastro de prestador é encerrado.
+> as sessões são encerradas; os textos que você escreveu (ocorrências, motivos de cancelamento, solicitação de
+> prestador) são substituídos. Se você é prestador, suas ofertas, fotos e publicações deixam de aparecer, a descrição
+> pública e os links são apagados e o negócio fica pausado (o nome comercial fica no histórico de comissões).
 >
 > **O que é mantido:** registros de reservas, de eventos de pagamento e de auditoria, **sem seus dados pessoais**,
 > por [PRAZO A CONFIRMAR PELO JURÍDICO], para cumprir obrigações legais e fiscais.

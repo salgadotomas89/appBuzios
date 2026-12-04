@@ -392,6 +392,11 @@ async function main() {
   const mobile = await anonClient().auth.signInWithPassword({ email: competitor.email, password: competitor.password });
   const refreshToken = mobile.data?.refreshToken;
   check('setup: a mobile-style session with a refresh token', Boolean(refreshToken), mobile.error?.message);
+  const openIncident = await competitor.db.rpc('connectical_report_incident', { p_reservation_id: retry.data?.id, p_category: 'service', p_description: 'Contato pessoal: Ana, 22 98888-1111' });
+  const blockedByIncident = await del(competitor);
+  check('an open incident blocks the deletion', errorCode(blockedByIncident.error) === 'account_has_open_incidents', blockedByIncident.error?.message ?? openIncident.error?.message);
+  const closedIncident = await admin.db.rpc('connectical_admin_update_incident', { p_incident_id: openIncident.data, p_status: 'resolved', p_note: 'Lab' });
+  check('setup: the admin resolves it', !closedIncident.error, closedIncident.error?.message);
   const history = sql(`select count(*) from public.connectical_reservations where traveler_user_id = '${competitor.id}'`);
   const incidents = sql(`select count(*) from public.connectical_incidents where reporter_user_id = '${competitor.id}'`);
   const gone = await del(competitor);
@@ -411,6 +416,15 @@ async function main() {
     sql(`select count(*) from public.connectical_reservations where traveler_user_id = '${tomb}'`) === history &&
     sql(`select count(*) from public.connectical_incidents where reporter_user_id = '${tomb}'`) === incidents);
   check('the tombstone holds no personal data', sql(`select profile::text || metadata::text from auth.users where id = '${tomb}'`) === '{}{}');
+  check('incident descriptions and cancellation reasons written by the person are replaced',
+    sql(`select count(*) from public.connectical_incidents where reporter_user_id = '${tomb}' and description <> 'Texto eliminado junto con la cuenta.'`) === '0' &&
+    sql(`select count(*) from public.connectical_reservation_events where actor_user_id = '${tomb}' and event_type = 'reservation_cancelled' and details->>'reason' <> 'Texto eliminado junto con la cuenta.'`) === '0');
+  check('the old account id is nowhere in the audit log',
+    sql(`select count(*) from public.connectical_admin_audit_log where actor_user_id = '${competitor.id}' or target_id = '${competitor.id}' or details::text like '%${competitor.id}%'`) === '0');
+  const twice = await del(competitor);
+  check('a second call with the still-valid token gets authentication_required and creates no tombstone',
+    errorCode(twice.error) === 'authentication_required' &&
+    sql(`select count(*) from public.connectical_admin_audit_log where action = 'account_deleted' and target_id = '${tomb}'`) === '1', twice.error?.message);
   const audit = await admin.db.rpc('connectical_admin_list_audit_log', { p_limit: 20 });
   check('the deletion is in the admin audit log', (audit.data ?? []).some(row => row.action === 'account_deleted' && row.target_id === tomb), audit.error?.message);
   const reborn = await anonClient().auth.signUp({ email: competitor.email, password: randomBytes(12).toString('base64url'), name: 'De novo' });
@@ -432,12 +446,34 @@ async function main() {
   await admin.db.rpc('connectical_admin_set_offer_moderation', { p_offer_id: boatOffer, p_status: 'approved', p_note: '' });
   const boatVisible = await anonClient().database.from('connectical_offers').select('id').eq('id', boatOffer);
   check('setup: a second provider with a visible offer', (boatVisible.data ?? []).length === 1, boatVisible.error?.message);
+  await boat.db.rpc('connectical_provider_update_profile', { p_description: 'Rui, capitão, WhatsApp 22 97777-0000', p_neighborhood: 'Manguinhos', p_languages: ['pt'] });
+  const boatPost = await boat.db.rpc('connectical_provider_save_post', { p_post_id: null, p_offer_id: boatOffer, p_kind: 'post', p_body: 'Saídas diárias', p_link_url: 'https://www.instagram.com/p/RuiLab123/' });
+  check('setup: the provider has a public description and a pending post with a link', Boolean(boatPost.data?.id), boatPost.error?.message);
   const closed = await del(boat);
   check('a provider with nothing in progress deletes the account', closed.data === true, closed.error?.message);
   const after = await anonClient().database.from('connectical_offers').select('id').eq('id', boatOffer);
   check('its offers are no longer visible to visitors', (after.data ?? []).length === 0, after.error?.message);
   check('the business is paused and kept for history', sql(`select active from public.connectical_providers where id = (select provider_id from public.connectical_offers where id = '${boatOffer}')`) === 'f');
-  check('the application contact data is anonymized', sql(`select contact_name || contact_email from public.connectical_provider_applications where id = '${boatApp.data}'`) === 'Cuenta eliminadadeleted@deleted.invalid');
+  check('the application contact data is anonymized', sql(`select contact_name || contact_email || location || description from public.connectical_provider_applications where id = '${boatApp.data}'`) === 'Cuenta eliminadadeleted@deleted.invalidEliminada');
+  check('the public description and neighborhood are cleared', sql(`select public_description || neighborhood from public.connectical_providers where id = (select provider_id from public.connectical_offers where id = '${boatOffer}')`) === '');
+  check('pending posts are rejected and lose their links', sql(`select status || coalesce(link_url, '-') from public.connectical_offer_posts where id = '${boatPost.data?.id}'`) === 'rejected-');
+
+  // Una solicitud de proveedor aún pendiente se rechaza al eliminar la cuenta.
+  const applicant = await account('solicitante');
+  const pendingApp = await applicant.db.rpc('connectical_submit_provider_application', {
+    p_business_name: 'Buggy Lab', p_category: 'buggy', p_contact_name: 'Lia Lab', p_contact_phone: '+55 22 96666-0000',
+    p_contact_email: applicant.email, p_location: 'Ferradura', p_description: 'Buggy de laboratório',
+  });
+  const applicantGone = await del(applicant, 'EXCLUIR');
+  check('a pending provider application is rejected and anonymized when its applicant leaves', applicantGone.data === true &&
+    sql(`select status || '|' || contact_name from public.connectical_provider_applications where id = '${pendingApp.data}'`) === 'rejected|Cuenta eliminada', applicantGone.error?.message ?? pendingApp.error?.message);
+
+  // Una reserva cobrada y cancelada sin reembolso bloquea hasta que la administración devuelve el dinero.
+  const owed = await del(traveler, 'delete');
+  check('a paid cancelled booking without refund blocks the deletion', errorCode(owed.error) === 'account_has_pending_refunds', owed.error?.message);
+  const owedAmount = Number(sql(`select amount_cents from public.connectical_reservations where id = '${live.data?.id}'`));
+  const repaid = await admin.db.rpc('connectical_admin_record_refund', { p_reservation_id: live.data?.id, p_amount_cents: owedAmount, p_reason: 'Lab', p_idempotency_key: randomUUID() });
+  check('setup: the admin records the refund', repaid.data?.status === 'refunded', repaid.error?.message);
   const travelerGone = await del(traveler, 'delete');
   check('the traveler deletes the account after cancelling (word in any case and language)', travelerGone.data === true, travelerGone.error?.message);
 

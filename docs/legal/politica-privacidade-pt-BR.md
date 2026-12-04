@@ -110,10 +110,17 @@ No app: **Minha conta → Excluir minha conta** (em espanhol: Mi cuenta → Elim
 - A exclusão é recusada enquanto houver **reservas futuras confirmadas ou aguardando pagamento**: cancele-as antes
   ou fale com o suporte. Se você for prestador, a exclusão também é recusada enquanto seu negócio tiver reservas
   confirmadas ou aguardando pagamento: atenda-as ou cancele-as antes.
+- Também é recusada enquanto houver **valores a devolver** (reserva paga e cancelada sem reembolso integral, ou
+  cobrança em análise) ou **ocorrências abertas**, suas ou sobre reservas do seu negócio: o suporte precisa
+  resolvê-las antes, para poder falar com você.
 - Contas de administração precisam perder esse papel antes.
-- Ao concluir: cotações e bloqueios de vagas em aberto são liberados; se você for prestador, suas ofertas deixam de
-  ser publicadas e o cadastro de prestador é encerrado; seus dados pessoais do perfil são anonimizados; o acesso é
-  desativado e as sessões são revogadas. Ficam guardados, sem dados pessoais, os registros descritos no item 7.
+- Ao concluir: seus dados pessoais do perfil são anonimizados; os textos que você escreveu (descrição de ocorrências,
+  motivos de cancelamento, contato, localização e descrição da sua solicitação de prestador) são substituídos; uma
+  solicitação de prestador pendente é recusada; o acesso é desativado e as sessões são revogadas em todos os
+  aparelhos. Se você for prestador, suas ofertas e publicações deixam de aparecer, a descrição pública, o bairro e os
+  links de redes sociais são apagados e o negócio fica pausado; o nome comercial é mantido no histórico de
+  comissões. As fotos das suas ofertas deixam de aparecer na hora e os arquivos são apagados em [PRAZO A CONFIRMAR
+  PELO JURÍDICO]. Ficam guardados, sem dados pessoais, os registros descritos no item 7.
 - Favoritos e idioma ficam só no aparelho: desinstalar o app os apaga.
 
 ## 9. Encarregado (DPO)
