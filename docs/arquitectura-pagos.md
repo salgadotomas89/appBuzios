@@ -50,3 +50,10 @@ Mercado Pago figura como candidata **sin verificar**. Para ella y para cualquier
 Elegir pasarela y contratarla; aprobar las tasas de comisión y el cargo al turista (hoy 6 % es solo un escenario);
 definir la política de cancelación (el motor existe y está apagado); y obtener asesoría fiscal sobre los impuestos
 aplicables a la intermediación (el laboratorio de precios todavía no incluye impuestos).
+
+## Pasarela recomendada y plan de integración (04-12-2026)
+
+Comparativa con fuentes oficiales y recomendación (Asaas; Stripe como alternativa), pendiente de decisión de la
+dirección y de contratación: [pagos/comparativa-pasarelas-brasil.md](pagos/comparativa-pasarelas-brasil.md). La integración
+reutiliza `connectical_system_ingest_payment_event`, el libro de reembolsos y las tres llaves de `src/payments/gateways.ts`;
+`connectical_payment_mode()` (202612040002) ya devuelve el modo de pago que acepta el servidor y añadirá el de la pasarela.
