@@ -15,6 +15,7 @@ import {
   type CheckInResult,
   listProviderPromotions,
   saveProviderPromotion,
+  assertPaymentsAvailable,
   createSharedReservationHold,
   getSharedRole,
   listProviderInventory,
@@ -497,6 +498,7 @@ export function ReservationPortal({
     if (!quote) return;
     run(async () => {
       // La cotización solo admite una reserva, así que su id sirve como clave de idempotencia.
+      await assertPaymentsAvailable();
       const held = await createSharedReservationHold(quote.id, quote.id);
       const result = await simulateSharedPayment(held.id, paymentOutcome, paymentMethod);
       setQuote(null);

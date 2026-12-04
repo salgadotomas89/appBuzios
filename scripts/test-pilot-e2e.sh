@@ -67,6 +67,7 @@ update public.connectical_profiles set role = 'admin' where user_id = '$admin';
 -- Configuración preparada para el piloto: cada oferta nueva espera aprobación.
 update public.connectical_settings set value = 'true' where key = 'offer_moderation_required';
 insert into public.connectical_settings (key, value) values ('media_public_base_url', '"https://media.pilot.test/"');
+insert into public.connectical_settings (key, value) values ('environment', '"lab"');
 SQL
 expect "$(sql -c "select string_agg(display_name || ':' || role, ',' order by display_name) from public.connectical_profiles;")" 'Admin piloto:admin,Ana:traveler,Bruno:traveler,Dona Marta:traveler' 'Profiles from sign-in'
 echo "PASS 0. synthetic accounts: profiles created on sign-in from auth.users.profile, one admin by SQL"

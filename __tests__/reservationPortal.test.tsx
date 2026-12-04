@@ -20,7 +20,7 @@ jest.mock('../src/lib/reservationService', () => {
     'listCommissionTerms', 'setOfferCommission', 'listPaymentReviews', 'setProviderOfferDetails',
     'restoreSharedSession', 'isSharedSessionPersisted', 'verifyTravelerEmail', 'resendVerificationCode',
     'requestPasswordReset', 'resetAccountPassword', 'listProviderPromotions', 'saveProviderPromotion',
-    'providerCheckIn',
+    'providerCheckIn', 'assertPaymentsAvailable',
   ];
   return { ...actual, ...Object.fromEntries(names.map(name => [name, jest.fn()])) };
 });
@@ -150,6 +150,29 @@ it('quotes a multi-night stay and books it with the quote id as idempotency key'
   expect(mocked.createSharedReservationHold).toHaveBeenCalledWith('q1', 'q1');
   expect(mocked.simulateSharedPayment).toHaveBeenCalledWith('r1', 'approved', 'pix');
   expect(hasText(root, 'Reserva: Confirmada · r1')).toBe(true);
+});
+
+it('does not hold any place when the server does not accept payments', async () => {
+  mocked.getSharedRole.mockResolvedValue('traveler');
+  mocked.createSharedQuote.mockResolvedValue({
+    id: 'q9', offer_id: pousada.id, service_date: '2099-01-10', quantity: 1, nights: 1,
+    service_fee_rate_bps: 600, subtotal_cents: 32000, service_fee_cents: 1920, traveler_total_cents: 33920,
+    provider_commission_rate_bps: 1000, provider_commission_cents: 3200,
+    quote_version: 'connectical-brl-v1', expires_at: '2099-01-01T00:15:00Z',
+  });
+  const { ReservationError } = jest.requireActual('../src/lib/reservationService');
+  mocked.assertPaymentsAvailable.mockRejectedValueOnce(
+    new ReservationError('unavailable', 'simulated_payments_disabled'),
+  );
+  const root = await render();
+
+  await press(root, 'Pousada Porto');
+  await type(root, 'Entrada (AAAA-MM-DD)', '2099-01-10');
+  await press(root, 'Crear cotización');
+  await press(root, 'Reservar con pago simulado');
+  expect(mocked.createSharedReservationHold).not.toHaveBeenCalled();
+  expect(mocked.simulateSharedPayment).not.toHaveBeenCalled();
+  expect(hasText(root, 'Los pagos todavía no están disponibles en la app. No se reservó ninguna plaza ni se cobró nada.')).toBe(true);
 });
 
 it('shows the list price and the promotion discount frozen in the quote', async () => {

@@ -142,6 +142,12 @@ with checks(name, ok) as (
       (select to_regprocedure('public.connectical_delete_my_account(text)') is null
           or (has_function_privilege('authenticated', 'public.connectical_delete_my_account(text)', 'EXECUTE')
               and not has_function_privilege('anon', 'public.connectical_delete_my_account(text)', 'EXECUTE')))),
+    -- 202612040002: si ya está aplicada, las llaves de los pagos simulados son privadas y el modo es público.
+    ('simulated payment guard (if applied) is private and mode is readable',
+      (select to_regprocedure('public.connectical_simulated_payments_allowed()') is null
+          or (not has_function_privilege('authenticated', 'public.connectical_simulated_payments_allowed()', 'EXECUTE')
+              and not has_function_privilege('anon', 'public.connectical_simulated_payments_allowed()', 'EXECUTE')
+              and has_function_privilege('anon', 'public.connectical_payment_mode()', 'EXECUTE')))),
     ('no scheduler assumed: system sweeps exist but are private',
       (select count(*) = 2 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.proname in ('connectical_system_expire_holds', 'connectical_system_run_hold_sweep')))

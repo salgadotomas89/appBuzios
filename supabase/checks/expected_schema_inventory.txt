@@ -194,6 +194,7 @@ column connectical_reservations.nights integer null=NO
 column connectical_reservations.offer_id uuid null=NO
 column connectical_reservations.payment_method text null=YES
 column connectical_reservations.payment_reference text null=YES
+column connectical_reservations.payment_simulated boolean null=NO
 column connectical_reservations.payment_status text null=YES
 column connectical_reservations.provider_commission_cents integer null=NO
 column connectical_reservations.provider_commission_rate_bps integer null=NO
@@ -277,6 +278,7 @@ function connectical_offer_media_moderation_guard() definer=false md5=aa01772399
 function connectical_offer_media_new_pending() definer=false md5=ba91b426225edc5164e7b71eda020c37
 function connectical_offer_moderation_guard() definer=true md5=fd5f09ed8bbf7a992ff482d9f6dca2db
 function connectical_owns_offer(p_offer_id uuid) definer=true md5=72f2e5f8bdfd05dc5432098cbd1520af
+function connectical_payment_mode() definer=true md5=d02a04966ca038408b6ed05b6251241c
 function connectical_provider_check_in(p_voucher_code text) definer=true md5=68ab08665b86e4e51cc511550e6686db
 function connectical_provider_delete_post(p_post_id uuid) definer=true md5=2927417b6b7509e957069988ef2b7a80
 function connectical_provider_get_profile() definer=true md5=94f7462693d3e56a4d298e32b41a7065
@@ -295,7 +297,8 @@ function connectical_prune_voucher_attempts() definer=true md5=34346a933acf8412a
 function connectical_redact_reservation(p_reservation connectical_reservations) definer=true md5=8599c0b8f4a7016ba15b2e7771f0032f
 function connectical_remove_offer_media(p_media_id uuid) definer=true md5=1352f72016699ce882cc6fce1ea306e3
 function connectical_report_incident(p_reservation_id uuid, p_category text, p_description text) definer=true md5=383f082fcbef78694a029aaaf2b73f70
-function connectical_simulate_payment(p_reservation_id uuid, p_outcome text, p_method text, p_reference text) definer=true md5=2aa8f57fc5c9c34b0d38fd0c432eff65
+function connectical_simulate_payment(p_reservation_id uuid, p_outcome text, p_method text, p_reference text) definer=true md5=488306b8c080e167a144afb0bdaff75a
+function connectical_simulated_payments_allowed() definer=true md5=2c15aef7399208d475654fa39ae2b8e9
 function connectical_social_platform(p_url text) definer=false md5=d225a9197a29253a28ddeb29735cd17f
 function connectical_submit_provider_application(p_business_name text, p_category text, p_contact_name text, p_contact_phone text, p_contact_email text, p_location text, p_description text) definer=true md5=9f89cf60e81cab764872b03571018cf2
 function connectical_system_expire_holds() definer=true md5=afbf55b0016e4b818707a268fcce2fbb

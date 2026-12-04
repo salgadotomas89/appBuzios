@@ -103,4 +103,7 @@ cd "$lab/cli"
 npx -y @insforge/cli link --api-base-url "$LAB_URL" --api-key "$LAB_API_KEY" >/dev/null
 rm -rf migrations && mkdir migrations && cp "$repo"/migrations/*.sql migrations/
 npx -y @insforge/cli db migrations up --all
+# Marca de entorno de pruebas: sin ella los pagos simulados se rechazan (202612040002).
+docker exec "$project-postgres" psql -h 127.0.0.1 -U postgres -d insforge -qAtc \
+  "insert into public.connectical_settings (key, value) values ('environment', '\"lab\"') on conflict (key) do update set value = excluded.value;" >/dev/null
 echo "Lab ready. Variables in $lab/lab.env; mail at $LAB_MAILPIT"

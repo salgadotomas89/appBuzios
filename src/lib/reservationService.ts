@@ -261,6 +261,24 @@ export async function createSharedReservationHold(
   });
 }
 
+// Qué pagos acepta el servidor (202612040002). 'unknown' si la función aún no existe en esa base: entonces decide
+// el propio servidor al pagar.
+export async function getPaymentMode(): Promise<'simulated' | 'unavailable' | 'unknown'> {
+  try {
+    const mode = await callRpc<string>('connectical_payment_mode', {});
+    return mode === 'simulated' || mode === 'unavailable' ? mode : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+// Antes de retener cupo: si el servidor no acepta pagos, no se bloquea ninguna plaza.
+export async function assertPaymentsAvailable(): Promise<void> {
+  if ((await getPaymentMode()) === 'unavailable') {
+    throw new ReservationError(RESERVATION_ERROR_MESSAGES.simulated_payments_disabled, 'simulated_payments_disabled');
+  }
+}
+
 export async function simulateSharedPayment(
   reservationId: string,
   outcome: 'approved' | 'rejected' | 'pending' | 'requires_action',

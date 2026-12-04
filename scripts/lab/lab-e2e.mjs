@@ -371,6 +371,78 @@ async function main() {
   const feedAfter = await anonClient().database.rpc('connectical_list_feed', {});
   check('visitors see the approved story in the feed', (feedAfter.data ?? []).some(row => row.id === post.data?.id && row.link_platform === 'instagram'), feedAfter.error?.message);
 
+  console.log('\n# 5d. Pagos simulados: producción por defecto y cliente manipulado (202612040002)');
+  const atkQuote = await traveler.db.rpc('connectical_create_quote', { p_offer_id: offer, p_service_date: from, p_quantity: 1, p_nights: 1, p_service_fee_rate_bps: 600 });
+  const atkHold = atkQuote.error ? atkQuote : await traveler.db.rpc('connectical_create_reservation_hold', { p_quote_id: atkQuote.data?.id, p_idempotency_key: randomUUID() });
+  const atkId = atkHold.data?.id;
+  check('setup: a held reservation to attack', Boolean(atkId), atkHold.error?.message);
+  const statusOf = id => sql(`select status || '|' || coalesce(payment_status, '-') from public.connectical_reservations where id = '${id}'`);
+  const patched = await traveler.db.from('connectical_reservations').update({ status: 'confirmed', payment_status: 'approved' }).eq('id', atkId);
+  check('a traveler cannot confirm a reservation by writing the table', statusOf(atkId) === 'held|-', patched.error?.message);
+  const atkForged = await traveler.db.from('connectical_reservations').insert([{ offer_id: offer, status: 'confirmed', service_date: from }]);
+  check('a traveler cannot insert a confirmed reservation', Boolean(atkForged.error));
+  const fakeHook = await traveler.db.rpc('connectical_system_ingest_payment_event', { p_gateway: 'lab', p_event_id: `atk-${run}`, p_reservation_id: atkId, p_kind: 'payment_approved', p_amount_cents: 1, p_currency: 'BRL', p_method: 'pix', p_gateway_reference: 'ATK' });
+  check('a traveler cannot call the gateway webhook ingestion', Boolean(fakeHook.error) && statusOf(atkId) === 'held|-', fakeHook.error?.message);
+  const inventoryHack = await traveler.db.rpc('connectical_adjust_stay_inventory', { p_offer_id: offer, p_service_date: from, p_nights: 1, p_held_delta: -1, p_sold_delta: 1 });
+  check('a traveler cannot move inventory directly', Boolean(inventoryHack.error));
+  const readSettings = await traveler.db.from('connectical_settings').select('key, value');
+  const flipSettings = await traveler.db.from('connectical_settings').update({ value: 'lab' }).eq('key', 'environment');
+  const askAllowed = await traveler.db.rpc('connectical_simulated_payments_allowed', {});
+  check('a traveler cannot read or flip the payment switches', (readSettings.data ?? []).length === 0 && Boolean(askAllowed.error) &&
+    sql(`select value #>> '{}' from public.connectical_settings where key = 'environment'`) === 'lab', flipSettings.error?.message);
+  sql(`delete from public.connectical_settings where key = 'environment'`);
+  const prodMode = await traveler.db.rpc('connectical_payment_mode', {});
+  const prodPay = await traveler.db.rpc('connectical_simulate_payment', { p_reservation_id: atkId, p_outcome: 'approved', p_method: 'card', p_reference: 'ATK-PROD' });
+  check('without the lab marker (production default) simulated payments are refused and nothing changes',
+    errorCode(prodPay.error) === 'simulated_payments_disabled' && prodMode.data === 'unavailable' && statusOf(atkId) === 'held|-', prodPay.error?.message);
+  sql(`insert into public.connectical_settings (key, value) values ('environment', '"lab"')`);
+  const labMode = await anonClient().database.rpc('connectical_payment_mode', {});
+  const labPay = await traveler.db.rpc('connectical_simulate_payment', { p_reservation_id: atkId, p_outcome: 'approved', p_method: 'card', p_reference: 'ATK-LAB' });
+  check('in the lab the simulated payment works and the booking is marked as simulated', labMode.data === 'simulated' &&
+    labPay.data?.status === 'confirmed' && sql(`select payment_simulated from public.connectical_reservations where id = '${atkId}'`) === 't', labPay.error?.message ?? labMode.error?.message);
+  const atkCancel = await traveler.db.rpc('connectical_cancel_reservation', { p_reservation_id: atkId, p_reason: 'traveler_request' });
+  const atkRefund = await admin.db.rpc('connectical_admin_record_refund', { p_reservation_id: atkId, p_amount_cents: Number(sql(`select amount_cents from public.connectical_reservations where id = '${atkId}'`)), p_reason: 'Lab', p_idempotency_key: randomUUID() });
+  check('cleanup: the test booking is cancelled and refunded', !atkCancel.error && atkRefund.data?.status === 'refunded', atkCancel.error?.message ?? atkRefund.error?.message);
+
+  console.log('\n# 5e. Comisiones de referencia (10/18/15/18-20 %), administradas por la consola y congeladas por reserva');
+  check('the reference rates are stored as references, not approved tariffs',
+    sql(`select string_agg(category || ':' || coalesce(min_rate_bps::text, '-') || '-' || coalesce(max_rate_bps::text, '-') || ':' || status, ',' order by category) from public.connectical_commission_references where category in ('pousadas', 'barcos', 'noche', 'experiencias')`) ===
+    'barcos:1800-1800:reference,experiencias:1800-2000:reference,noche:1500-1500:reference,pousadas:1000-1000:reference');
+  const host = await account('comissao');
+  const hostApp = await host.db.rpc('connectical_submit_provider_application', {
+    p_business_name: 'Pousada Comissão Lab', p_category: 'pousadas', p_contact_name: 'Bia Lab', p_contact_phone: '+55 22 95555-0000',
+    p_contact_email: host.email, p_location: 'Centro', p_description: 'Pousada para testar comissões',
+  });
+  await admin.db.rpc('connectical_admin_review_provider_application', { p_application_id: hostApp.data, p_decision: 'approved', p_note: 'Lab', p_commission_rate_bps: 1000 });
+  const hostOffer = (await host.db.rpc('connectical_provider_upsert_offer', { p_offer_id: null, p_category: 'pousadas', p_title: 'Suíte comissão lab', p_base_price_cents: 50000, p_price_mode: 'night', p_published: true })).data?.id;
+  await admin.db.rpc('connectical_admin_set_offer_moderation', { p_offer_id: hostOffer, p_status: 'approved', p_note: '' });
+  const hostDay = sql('select current_date + 45');
+  await host.db.rpc('connectical_provider_publish_inventory_range', { p_offer_id: hostOffer, p_from_date: hostDay, p_nights: 2, p_total_units: 3 });
+  const hostProvider = sql(`select provider_id from public.connectical_offers where id = '${hostOffer}'`);
+  const setRates = await Promise.all([['pousadas', 1000], ['barcos', 1800], ['noche', 1500], ['experiencias', 1900]].map(([category, bps]) =>
+    admin.db.rpc('connectical_admin_set_provider_category_rate', { p_provider_id: hostProvider, p_category: category, p_rate_bps: bps })));
+  check('the admin sets the reference rates per category for a provider', setRates.every(result => !result.error), setRates.find(result => result.error)?.error?.message);
+  const byTraveler = await traveler.db.rpc('connectical_admin_set_provider_category_rate', { p_provider_id: hostProvider, p_category: 'pousadas', p_rate_bps: 0 });
+  check('a traveler cannot change commissions', Boolean(byTraveler.error));
+  const book = async () => {
+    const q = await traveler.db.rpc('connectical_create_quote', { p_offer_id: hostOffer, p_service_date: hostDay, p_quantity: 1, p_nights: 1, p_service_fee_rate_bps: 600 });
+    const h = q.error ? q : await traveler.db.rpc('connectical_create_reservation_hold', { p_quote_id: q.data?.id, p_idempotency_key: randomUUID() });
+    const p = h.error ? h : await traveler.db.rpc('connectical_simulate_payment', { p_reservation_id: h.data?.id, p_outcome: 'approved', p_method: 'pix', p_reference: `LAB-COM-${run}` });
+    return p.data?.id;
+  };
+  const firstBooking = await book();
+  const commissionOf = id => sql(`select q.provider_commission_rate_bps || ':' || r.provider_commission_cents || ':' || q.provider_commission_source from public.connectical_reservations r join public.connectical_quotes q on q.id = r.quote_id where r.id = '${id}'`);
+  check('a lodging booking takes the 10 % category rate', commissionOf(firstBooking) === '1000:5000:provider_category', commissionOf(firstBooking));
+  await admin.db.rpc('connectical_admin_set_provider_category_rate', { p_provider_id: hostProvider, p_category: 'pousadas', p_rate_bps: 1200 });
+  const secondBooking = await book();
+  check('changing the rate applies to new bookings only; the earlier booking keeps its price and commission',
+    commissionOf(firstBooking) === '1000:5000:provider_category' && commissionOf(secondBooking) === '1200:6000:provider_category',
+    `${commissionOf(firstBooking)} / ${commissionOf(secondBooking)}`);
+  for (const id of [firstBooking, secondBooking]) {
+    await traveler.db.rpc('connectical_cancel_reservation', { p_reservation_id: id, p_reason: 'traveler_request' });
+    await admin.db.rpc('connectical_admin_record_refund', { p_reservation_id: id, p_amount_cents: Number(sql(`select amount_cents from public.connectical_reservations where id = '${id}'`)), p_reason: 'Lab', p_idempotency_key: randomUUID() });
+  }
+
   console.log('\n# 5c. Eliminación de la propia cuenta (202612040001)');
   const del = (who, word = 'ELIMINAR') => who.db.rpc('connectical_delete_my_account', { p_confirmation: word });
   // El turista reserva de nuevo las mismas noches (la anterior se canceló) y paga: queda una reserva en curso.

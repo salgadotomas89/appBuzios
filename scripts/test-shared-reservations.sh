@@ -64,6 +64,8 @@ for migration_file in $(docker exec "$container" sh -c 'ls /tmp/connectical-migr
     exit 1
   }
 done
+# Base de pruebas: marca explícita de entorno, sin la cual los pagos simulados se rechazan (202612040002).
+docker exec "$container" psql -q -U postgres -d postgres -c "insert into public.connectical_settings (key, value) values ('environment', '\"lab\"');" >/dev/null
 
 docker exec -i "$container" psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
 insert into auth.users (id, email_verified, profile) values
@@ -1022,8 +1024,28 @@ if as_user "$traveler_a" "select public.connectical_simulate_payment('$priv_id',
   echo "Simulated payment ran with the switch missing" >&2; exit 1
 fi
 docker exec "$container" psql -q -U postgres -d postgres -c "insert into public.connectical_settings (key, value) values ('simulated_payments_enabled', 'true');"
+# Con el interruptor encendido, sin marca de entorno (o marcada como producción) la base es producción: rechazo.
+for env_sql in "delete from public.connectical_settings where key = 'environment';" \
+               "insert into public.connectical_settings (key, value) values ('environment', '\"production\"');" \
+               "update public.connectical_settings set value = '\"LAB\"' where key = 'environment';"; do
+  docker exec "$container" psql -q -U postgres -d postgres -c "$env_sql" >/dev/null
+  if as_user "$traveler_a" "select public.connectical_simulate_payment('$priv_id','approved','card','LAB-PROD');" >/dev/null 2>&1; then
+    echo "Simulated payment ran without a lab/staging environment marker ($env_sql)" >&2; exit 1
+  fi
+  [ "$(as_user "$traveler_a" "select public.connectical_payment_mode();")" = 'unavailable' ] || { echo "Payment mode is not unavailable in production" >&2; exit 1; }
+done
+[ "$(as_user "$traveler_a" "select status from public.connectical_list_reservations() where id = '$priv_id';")" = 'held' ] || { echo "A rejected simulated payment changed the reservation" >&2; exit 1; }
+docker exec "$container" psql -q -U postgres -d postgres -c "update public.connectical_settings set value = '\"lab\"' where key = 'environment';" >/dev/null
+[ "$(as_user "$traveler_a" "select public.connectical_payment_mode();")" = 'simulated' ] || { echo "Payment mode is not simulated in the lab" >&2; exit 1; }
+if as_user "$traveler_a" "select value from public.connectical_settings;" >/dev/null 2>&1 || \
+   as_user "$traveler_a" "update public.connectical_settings set value = '\"lab\"' where key = 'environment';" >/dev/null 2>&1 || \
+   as_user "$traveler_a" "select public.connectical_simulated_payments_allowed();" >/dev/null 2>&1; then
+  echo "A traveler can read or change the payment environment" >&2; exit 1
+fi
 paid=$(as_user "$traveler_a" "select r.status || '|' || coalesce(r.provider_commission_cents::text, 'hidden') from public.connectical_simulate_payment('$priv_id','approved','card','LAB-ON') r;")
 [ "$paid" = 'confirmed|hidden' ] || { echo "Simulated payment with the switch on: $paid" >&2; exit 1; }
+[ "$(docker exec "$container" psql -qAt -U postgres -d postgres -c "select payment_simulated from public.connectical_reservations where id = '$priv_id';" | tail -1)" = 't' ] || { echo "Simulated confirmation not marked" >&2; exit 1; }
+echo "PASS simulated payments need the switch and a lab/staging marker, are marked, and travelers cannot read or flip either"
 # A late rejection of an earlier attempt must not cancel a newer attempt.
 stale_quote=$(as_user "$traveler_a" "select (public.connectical_create_quote('$priv_offer', current_date + 180, 1, 1, 600)).id;")
 stale_id=$(as_user "$traveler_a" "select (public.connectical_create_reservation_hold('$stale_quote', gen_random_uuid())).id;")

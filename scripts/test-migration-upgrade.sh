@@ -69,6 +69,7 @@ SQL
     as_user "$traveler" "select (public.connectical_create_reservation_hold('$quote', gen_random_uuid())).id;" >/dev/null
   done
   first=$(sql -c "select id from public.connectical_reservations order by created_at limit 1;" | tail -1)
+  sql -c "do \$\$ begin if to_regclass('public.connectical_settings') is not null then insert into public.connectical_settings (key, value) values ('environment', '\"lab\"') on conflict (key) do nothing; end if; end \$\$;" >/dev/null
   as_user 10000000-0000-4000-8000-000000000001 "select public.connectical_simulate_payment('$first','approved','card','UPGRADE');" >/dev/null
   before=$(sql -c "select string_agg(status || ':' || amount_cents || ':' || service_fee_cents || ':' || provider_commission_cents, ',' order by created_at) from public.connectical_reservations;" | tail -1)
 
