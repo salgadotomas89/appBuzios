@@ -107,6 +107,13 @@ export function buziosIsoDate(now = new Date()): string {
   return new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+// Marca de tiempo del servidor (ISO) en hora de Búzios, legible: «2026-12-04 17:06». Vacía si no es una fecha.
+export function buziosDateTime(timestamp: string): string {
+  const time = Date.parse(timestamp);
+  if (Number.isNaN(time)) return timestamp;
+  return new Date(time - 3 * 60 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+}
+
 export function localIsoDate(date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

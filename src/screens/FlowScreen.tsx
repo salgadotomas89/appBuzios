@@ -69,7 +69,7 @@ const copy = {
     noResults: 'No encontramos ofertas con esa búsqueda.',
     noCategory: 'Todavía no hay ofertas en esta categoría.',
     example: 'EJEMPLO · NO ES UNA RESERVA REAL',
-    sharedExample: 'OFERTA PUBLICADA · SE RESERVA EN EL PORTAL CON PAGO SIMULADO',
+    sharedExample: 'OFERTA PUBLICADA POR EL PROVEEDOR',
     sharedAvailable: 'Cupo publicado por el proveedor',
     sharedUnavailable: 'Sin cupo publicado',
     sharedUnknown: 'Cupo por confirmar en el portal',
@@ -182,7 +182,7 @@ const copy = {
     noResults: 'Não encontramos ofertas com essa busca.',
     noCategory: 'Ainda não há ofertas nesta categoria.',
     example: 'EXEMPLO · NÃO É UMA RESERVA REAL',
-    sharedExample: 'OFERTA PUBLICADA · RESERVA NO PORTAL COM PAGAMENTO SIMULADO',
+    sharedExample: 'OFERTA PUBLICADA PELO PRESTADOR',
     sharedAvailable: 'Vagas publicadas pelo fornecedor',
     sharedUnavailable: 'Sem vagas publicadas',
     sharedUnknown: 'Vagas a confirmar no portal',
@@ -295,7 +295,7 @@ const copy = {
     noResults: 'No offers match that search.',
     noCategory: 'No offers in this category yet.',
     example: 'SAMPLE · NOT A REAL BOOKING',
-    sharedExample: 'PUBLISHED OFFER · BOOKED IN THE PORTAL WITH SIMULATED PAYMENT',
+    sharedExample: 'OFFER PUBLISHED BY THE PROVIDER',
     sharedAvailable: 'Availability published by the provider',
     sharedUnavailable: 'No availability published',
     sharedUnknown: 'Availability to be confirmed in the portal',
@@ -671,6 +671,8 @@ export function FlowScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
+        // Sin esto, con el teclado abierto el primer toque solo lo cierra: «Iniciar sesión» había que pulsarlo dos veces.
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
           {
@@ -983,7 +985,7 @@ function ExploreView({
         style={styles.searchInput}
         accessibilityLabel={words.search as string}
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
         <FilterPill label={words.all as string} active={!selectedCategory} onPress={() => onCategory(null)} />
         {categories.map(category => (
           <FilterPill
@@ -994,7 +996,7 @@ function ExploreView({
           />
         ))}
       </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
         <FilterPill label={words.favorites as string} active={favoritesOnly} onPress={() => onFavoritesOnly(!favoritesOnly)} />
         <FilterPill
           label={(filterDate ? words.anyDate : words.chooseDate) as string}
@@ -1036,7 +1038,7 @@ function ExploreView({
                   {availabilityLabel(offer, language)}
                 </Text>
               </View>
-              <Text style={styles.exampleCaption}>{words.example}</Text>
+              <Text style={styles.exampleCaption}>{offer.source === 'shared' ? words.sharedExample : words.example}</Text>
             </View>
           ))}
         </View>

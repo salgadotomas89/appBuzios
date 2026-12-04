@@ -38,7 +38,7 @@ import {
 } from '../lib/platformService';
 import { sessionManager } from '../lib/insforge';
 import { brlFromCents } from '../utils/format';
-import { addDays, buziosIsoDate, parseIsoDate, parsePercentToBps } from '../utils/portalInput';
+import { addDays, buziosDateTime, buziosIsoDate, parseIsoDate, parsePercentToBps } from '../utils/portalInput';
 
 type Section = keyof (typeof platformCopy)['es']['sections'];
 export type ConsoleSection = Section;
@@ -395,7 +395,7 @@ export function AdminConsole({
         audit.length ? audit.map(entry => (
           <View key={entry.id} style={styles.eventRow}>
             <Text style={styles.offerName}>{entry.action} · {entry.target_table.replace('connectical_', '')}</Text>
-            <Text selectable style={styles.helper}>{entry.created_at} · {entry.actor_user_id ?? words.auditSystem} · {entry.target_id}</Text>
+            <Text selectable style={styles.helper}>{buziosDateTime(entry.created_at)} · {entry.actor_user_id ?? words.auditSystem} · {entry.target_id}</Text>
           </View>
         )) : empty
       ) : null}

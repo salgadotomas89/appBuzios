@@ -1,5 +1,6 @@
 import { inputErrorText } from '../src/i18n/portalCopy';
 import {
+  buziosDateTime,
   addDays,
   buziosIsoDate,
   centsToBrlInput,
@@ -127,4 +128,10 @@ it('converts commission percentages to integer basis points without floating poi
   for (const bad of ['18,555', '-1', 'abc', '1.000', '18,']) {
     expect(parsePercentToBps(bad)).toEqual({ ok: false, error: { code: 'percent_format' } });
   }
+});
+
+test('server timestamps are shown in Búzios time, minutes precision', () => {
+  expect(buziosDateTime('2026-12-04T20:06:01.226716+00:00')).toBe('2026-12-04 17:06');
+  expect(buziosDateTime('2027-01-01T01:30:00Z')).toBe('2026-12-31 22:30');
+  expect(buziosDateTime('no-es-fecha')).toBe('no-es-fecha');
 });

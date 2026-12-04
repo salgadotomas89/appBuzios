@@ -98,9 +98,9 @@ export function sharedOfferToOffer(
         },
     includes: { es: [], pt: [], en: [] },
     cancellation: {
-      es: 'Política de cancelación pendiente de definir por Connectical.',
-      pt: 'Política de cancelamento pendente de definição pela Connectical.',
-      en: 'Cancellation policy not yet defined by Connectical.',
+      es: 'Política de cancelación pendiente de definir por Búzios Flow.',
+      pt: 'Política de cancelamento pendente de definição pela Búzios Flow.',
+      en: 'Cancellation policy not yet defined by Búzios Flow.',
     },
     missingFields: missing,
     freeUnitsByDate,

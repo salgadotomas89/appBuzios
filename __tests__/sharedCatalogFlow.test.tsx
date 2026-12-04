@@ -77,11 +77,11 @@ test('lists published offers and sends them to the portal instead of the demo tr
 
   expect(mocked.listPublishedAvailability).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), ['o-1']);
   expect(hasText(root, '7 experiencias para descubrir')).toBe(true);
-  expect(hasText(root, 'OFERTA PUBLICADA · SE RESERVA EN EL PORTAL CON PAGO SIMULADO')).toBe(true);
+  expect(hasText(root, 'OFERTA PUBLICADA POR EL PROVEEDOR')).toBe(true);
 
   await pressText(root, 'Escuna real');
   expect(hasText(root, 'Cupo publicado por el proveedor')).toBe(true);
-  expect(hasText(root, 'Política de cancelación pendiente de definir por Connectical.')).toBe(true);
+  expect(hasText(root, 'Política de cancelación pendiente de definir por Búzios Flow.')).toBe(true);
   expect(hasText(root, 'Agregar a Mi viaje')).toBe(false);
 
   await pressText(root, 'Reservar en el portal');
@@ -215,5 +215,5 @@ test('keeps the shared catalog when an optional extra throws synchronously', asy
   mocked.listPublishedAvailability.mockResolvedValue([]);
   mockedPlatform.listFeed.mockImplementationOnce(() => { throw new Error('boom'); });
   const root = await renderApp();
-  expect(hasText(root, 'OFERTA PUBLICADA · SE RESERVA EN EL PORTAL CON PAGO SIMULADO')).toBe(true);
+  expect(hasText(root, 'OFERTA PUBLICADA POR EL PROVEEDOR')).toBe(true);
 });

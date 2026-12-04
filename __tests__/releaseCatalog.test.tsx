@@ -78,6 +78,8 @@ test('release shows only published offers, no demo wording and no demo trip tab'
   expect(hasText(root, '· demo')).toBe(false);
   await pressText(root, 'Explorar ofertas');
   expect(hasText(root, 'Escuna real')).toBe(true);
+  expect(hasText(root, 'OFERTA PUBLICADA POR EL PROVEEDOR')).toBe(true);
+  expect(hasText(root, 'EJEMPLO · NO ES UNA RESERVA REAL')).toBe(false);
   // Ninguna oferta de src/data/homeMock.ts aparece.
   const { homeMock } = jest.requireActual('../src/data/homeMock');
   for (const offer of homeMock.offers) expect(hasText(root, offer.title.es)).toBe(false);

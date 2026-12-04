@@ -74,6 +74,7 @@ import { voucherShareText } from '../utils/voucher';
 import { DEMO_SERVICE_FEE_RATES, type DemoServiceFeeRate } from '../utils/journey';
 import {
   addDays,
+  buziosDateTime,
   buziosIsoDate,
   centsToBrlInput,
   parseBrlToCents,
@@ -1072,7 +1073,7 @@ export function ReservationPortal({
                     {events.map(event => (
                       <View key={event.id} style={styles.eventRow}>
                         <Text style={styles.offerName}>{words.eventTypes[event.event_type] ?? event.event_type}</Text>
-                        <Text style={styles.helper}>{event.created_at} · {event.reservation_id}</Text>
+                        <Text style={styles.helper}>{buziosDateTime(event.created_at)} · {event.reservation_id}</Text>
                       </View>
                     ))}
                     {!events.length ? <Text style={styles.helper}>{words.noEvents}</Text> : null}
