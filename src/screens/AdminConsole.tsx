@@ -352,7 +352,7 @@ export function AdminConsole({
             <View key={user.user_id} style={styles.row}>
               <View style={styles.flex}>
                 <Text style={styles.offerName}>{user.display_name} · {portalWords.roles[user.role]}</Text>
-                <Text style={styles.helper}>{user.email ?? '—'} · {user.country_code}</Text>
+                <Text style={styles.helper}>{user.email ?? '—'} · {user.country_code === 'ZZ' ? '—' : user.country_code}</Text>
               </View>
             </View>
           )) : empty}

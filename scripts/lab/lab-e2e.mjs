@@ -371,6 +371,76 @@ async function main() {
   const feedAfter = await anonClient().database.rpc('connectical_list_feed', {});
   check('visitors see the approved story in the feed', (feedAfter.data ?? []).some(row => row.id === post.data?.id && row.link_platform === 'instagram'), feedAfter.error?.message);
 
+  console.log('\n# 5c. Eliminación de la propia cuenta (202612040001)');
+  const del = (who, word = 'ELIMINAR') => who.db.rpc('connectical_delete_my_account', { p_confirmation: word });
+  // El turista reserva de nuevo las mismas noches (la anterior se canceló) y paga: queda una reserva en curso.
+  const liveQuote = await traveler.db.rpc('connectical_create_quote', { p_offer_id: offer, p_service_date: from, p_quantity: 1, p_nights: 2, p_service_fee_rate_bps: 600 });
+  const liveHold = liveQuote.error ? liveQuote : await traveler.db.rpc('connectical_create_reservation_hold', { p_quote_id: liveQuote.data?.id, p_idempotency_key: randomUUID() });
+  const live = liveHold.error ? liveHold : await traveler.db.rpc('connectical_simulate_payment', { p_reservation_id: liveHold.data?.id, p_outcome: 'approved', p_method: 'card', p_reference: `LAB-DEL-${run}` });
+  check('setup: a confirmed future reservation for the traveler', live.data?.status === 'confirmed', live.error?.message);
+  const wrongWord = await del(competitor, 'sim');
+  check('deletion without the confirmation word is refused', errorCode(wrongWord.error) === 'account_deletion_not_confirmed', wrongWord.error?.message);
+  const busyTraveler = await del(traveler);
+  check('a traveler with a confirmed future reservation cannot delete the account', errorCode(busyTraveler.error) === 'account_has_active_reservations', busyTraveler.error?.message);
+  const busyProvider = await del(provider);
+  check('a provider whose business has a future reservation cannot delete the account', errorCode(busyProvider.error) === 'provider_has_active_reservations', busyProvider.error?.message);
+  const adminSelf = await del(admin);
+  check('an admin cannot delete its own account', errorCode(adminSelf.error) === 'admin_cannot_delete_account', adminSelf.error?.message);
+  check('refused deletions changed nothing', sql(`select count(*) from auth.users where id in ('${traveler.id}', '${provider.id}', '${admin.id}', '${competitor.id}')`) === '4');
+
+  // Turista con historial (reserva reembolsada e incidencia) y una sesión de móvil con refreshToken.
+  const mobile = await anonClient().auth.signInWithPassword({ email: competitor.email, password: competitor.password });
+  const refreshToken = mobile.data?.refreshToken;
+  check('setup: a mobile-style session with a refresh token', Boolean(refreshToken), mobile.error?.message);
+  const history = sql(`select count(*) from public.connectical_reservations where traveler_user_id = '${competitor.id}'`);
+  const incidents = sql(`select count(*) from public.connectical_incidents where reporter_user_id = '${competitor.id}'`);
+  const gone = await del(competitor);
+  check('a traveler with only past or cancelled reservations deletes the account', gone.data === true, gone.error?.message);
+  check('the auth user and its email are gone', sql(`select count(*) from auth.users where id = '${competitor.id}' or lower(email) = lower('${competitor.email}')`) === '0');
+  const relogin = await anonClient().auth.signInWithPassword({ email: competitor.email, password: competitor.password });
+  check('the old password no longer signs in', Boolean(relogin.error));
+  const refreshed = await anonClient().auth.refreshSession({ refreshToken: refreshToken ?? '' });
+  check('the refresh token of an existing session is rejected (sessions revoked)', Boolean(refreshed.error) && !refreshed.data?.accessToken);
+  const zombie = await competitor.db.rpc('connectical_ensure_profile', {});
+  check('a still-valid access token gets authentication_required and no profile', errorCode(zombie.error) === 'authentication_required' &&
+    sql(`select count(*) from public.connectical_profiles where user_id = '${competitor.id}'`) === '0', zombie.error?.message);
+  const zombieList = await competitor.db.rpc('connectical_list_reservations', {});
+  check('a still-valid access token sees no reservations', (zombieList.data ?? []).length === 0);
+  const tomb = sql(`select t.id from auth.users t join public.connectical_profiles p on p.user_id = t.id where t.email like 'deleted+%@deleted.invalid' and t.password is null and p.display_name = 'Cuenta eliminada' and exists (select 1 from public.connectical_reservations r where r.traveler_user_id = t.id and r.id = '${retry.data?.id}')`);
+  check('reservations and incidents are kept, linked to an anonymous tombstone', Boolean(tomb) &&
+    sql(`select count(*) from public.connectical_reservations where traveler_user_id = '${tomb}'`) === history &&
+    sql(`select count(*) from public.connectical_incidents where reporter_user_id = '${tomb}'`) === incidents);
+  check('the tombstone holds no personal data', sql(`select profile::text || metadata::text from auth.users where id = '${tomb}'`) === '{}{}');
+  const audit = await admin.db.rpc('connectical_admin_list_audit_log', { p_limit: 20 });
+  check('the deletion is in the admin audit log', (audit.data ?? []).some(row => row.action === 'account_deleted' && row.target_id === tomb), audit.error?.message);
+  const reborn = await anonClient().auth.signUp({ email: competitor.email, password: randomBytes(12).toString('base64url'), name: 'De novo' });
+  check('the email can register again from scratch', !reborn.error, reborn.error?.message);
+
+  // Un proveedor sin reservas en curso cierra: ofertas despublicadas, negocio pausado, contacto anonimizado.
+  // (El de la sección 3 sigue con una reserva confirmada para hoy en la sección 5b y debe seguir sin poder.)
+  const free = await traveler.db.rpc('connectical_cancel_reservation', { p_reservation_id: live.data?.id, p_reason: 'traveler_request' });
+  check('setup: the traveler cancels the future reservation', !free.error, free.error?.message);
+  const stillBusy = await del(provider);
+  check('the provider with a booking for today still cannot delete the account', errorCode(stillBusy.error) === 'provider_has_active_reservations', stillBusy.error?.message);
+  const boat = await account('barco');
+  const boatApp = await boat.db.rpc('connectical_submit_provider_application', {
+    p_business_name: 'Escuna Lab', p_category: 'barcos', p_contact_name: 'Rui Lab', p_contact_phone: '+55 22 97777-0000',
+    p_contact_email: boat.email, p_location: 'Rua das Pedras', p_description: 'Passeio de escuna de laboratório',
+  });
+  await admin.db.rpc('connectical_admin_review_provider_application', { p_application_id: boatApp.data, p_decision: 'approved', p_note: 'Lab', p_commission_rate_bps: 1500 });
+  const boatOffer = (await boat.db.rpc('connectical_provider_upsert_offer', { p_offer_id: null, p_category: 'barcos', p_title: 'Escuna lab', p_base_price_cents: 9000, p_price_mode: 'person', p_published: true })).data?.id;
+  await admin.db.rpc('connectical_admin_set_offer_moderation', { p_offer_id: boatOffer, p_status: 'approved', p_note: '' });
+  const boatVisible = await anonClient().database.from('connectical_offers').select('id').eq('id', boatOffer);
+  check('setup: a second provider with a visible offer', (boatVisible.data ?? []).length === 1, boatVisible.error?.message);
+  const closed = await del(boat);
+  check('a provider with nothing in progress deletes the account', closed.data === true, closed.error?.message);
+  const after = await anonClient().database.from('connectical_offers').select('id').eq('id', boatOffer);
+  check('its offers are no longer visible to visitors', (after.data ?? []).length === 0, after.error?.message);
+  check('the business is paused and kept for history', sql(`select active from public.connectical_providers where id = (select provider_id from public.connectical_offers where id = '${boatOffer}')`) === 'f');
+  check('the application contact data is anonymized', sql(`select contact_name || contact_email from public.connectical_provider_applications where id = '${boatApp.data}'`) === 'Cuenta eliminadadeleted@deleted.invalid');
+  const travelerGone = await del(traveler, 'delete');
+  check('the traveler deletes the account after cancelling (word in any case and language)', travelerGone.data === true, travelerGone.error?.message);
+
   console.log('\n# 6. Traducciones de los errores vistos en el laboratorio');
   const missing = [...seenErrors].filter(code => ['es', 'pt', 'en'].some(language => !(code in portalCopy[language].errors)));
   check(`every database error seen here has ES/PT/EN text (${[...seenErrors].sort().join(', ')})`, missing.length === 0, missing.join(', '));

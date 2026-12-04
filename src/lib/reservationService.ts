@@ -407,6 +407,18 @@ export async function signOutSharedAccount(): Promise<void> {
   }
 }
 
+// Eliminación de la propia cuenta (migración 202612040001): el servidor comprueba que no haya reservas en curso,
+// anonimiza los datos personales, deshabilita el acceso y revoca las sesiones; aquí solo se borra la sesión local.
+// La palabra de confirmación viaja al servidor para que un toque accidental o un cliente antiguo no borren nada.
+export async function deleteOwnAccount(confirmation: string): Promise<void> {
+  await callRpc<boolean>('connectical_delete_my_account', { p_confirmation: confirmation });
+  try {
+    await signOutSharedAccount();
+  } catch {
+    // La cuenta ya no existe en el servidor: un fallo al borrar la sesión local no la devuelve.
+  }
+}
+
 // Columnas que la migración 202611140005 permite leer al rol authenticated. `select('*')` fallaría:
 // los identificadores de Auth (autor de cada evento) no salen de la base de datos.
 export const RESERVATION_EVENT_COLUMNS = 'id, reservation_id, event_type, details, created_at';

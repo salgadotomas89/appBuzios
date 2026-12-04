@@ -28,6 +28,7 @@ import {
   signInSharedAccount,
   signUpTravelerAccount,
   signOutSharedAccount,
+  deleteOwnAccount,
   simulateSharedPayment,
   upsertProviderOffer,
   publishProviderInventory,
@@ -117,6 +118,8 @@ import { offerPhotoGateway } from '../media/offerPhotos';
 import { sessionManager } from '../lib/insforge';
 import { AdminConsole, type ConsoleSection } from './AdminConsole';
 import { TravelerServices } from './TravelerServices';
+import { AccountDeletion } from '../components/AccountDeletion';
+import { LegalLinks } from '../components/LegalLinks';
 
 const CATEGORIES: PortalCategory[] = PORTAL_CATEGORIES;
 const PRICE_MODES: PortalPriceMode[] = ['night', 'person', 'ticket', 'group'];
@@ -419,19 +422,31 @@ export function ReservationPortal({
     });
   }
 
+  function clearAccountState() {
+    setRole(null);
+    setReservations([]);
+    setProviders([]);
+    setOffers([]);
+    setEvents([]);
+    setProviderOffers([]);
+    setProviderInventory([]);
+    setSelectedOffer(null);
+    setQuote(null);
+  }
+
   function signOut() {
     run(async () => {
       await signOutSharedAccount();
-      setRole(null);
-      setReservations([]);
-      setProviders([]);
-      setOffers([]);
-      setEvents([]);
-      setProviderOffers([]);
-      setProviderInventory([]);
-      setSelectedOffer(null);
-      setQuote(null);
+      clearAccountState();
       return words.signedOut;
+    });
+  }
+
+  function deleteAccount(confirmation: string) {
+    run(async () => {
+      await deleteOwnAccount(confirmation);
+      clearAccountState();
+      return words.deletion.done;
     });
   }
 
@@ -682,6 +697,7 @@ export function ReservationPortal({
           <ActionButton title={words.signIn} onPress={signIn} disabled={busy || !email.trim() || !password} />
           <ActionButton title={words.signUp} onPress={signUp} disabled={busy || !name.trim() || !email.trim() || password.length < 8} secondary />
           {password && password.length < 8 ? <Text style={styles.helper}>{words.passwordHint}</Text> : null}
+          <LegalLinks language={language} consent />
           <Pressable onPress={() => requestReset(email.trim())} disabled={busy || !email.trim()} accessibilityRole="button" accessibilityState={{ disabled: busy || !email.trim() }}>
             <Text style={styles.link}>{words.forgotPassword}</Text>
           </Pressable>
@@ -1140,6 +1156,8 @@ export function ReservationPortal({
             <TravelerServices language={language} role={role} reservations={reservations} busy={busy} run={run} />
           ) : null}
           <ActionButton title={words.refresh} onPress={refresh} disabled={busy} secondary />
+          <LegalLinks language={language} />
+          <AccountDeletion language={language} busy={busy} onDelete={deleteAccount} />
         </>
       )}
       {busy ? (

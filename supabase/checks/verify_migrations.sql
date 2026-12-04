@@ -137,6 +137,11 @@ with checks(name, ok) as (
         from public.connectical_commission_references)),
     ('simulated payments switch exists (informative: check its value before a live gateway)',
       (select count(*) = 1 from public.connectical_settings where key = 'simulated_payments_enabled')),
+    -- 202612040001: si ya está aplicada, solo una sesión autenticada puede eliminar su cuenta.
+    ('account deletion (if applied) is only for authenticated sessions',
+      (select to_regprocedure('public.connectical_delete_my_account(text)') is null
+          or (has_function_privilege('authenticated', 'public.connectical_delete_my_account(text)', 'EXECUTE')
+              and not has_function_privilege('anon', 'public.connectical_delete_my_account(text)', 'EXECUTE')))),
     ('no scheduler assumed: system sweeps exist but are private',
       (select count(*) = 2 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.proname in ('connectical_system_expire_holds', 'connectical_system_run_hold_sweep')))

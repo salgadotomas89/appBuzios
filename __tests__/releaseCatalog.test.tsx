@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, Text } from 'react-native';
+import { Text } from 'react-native';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
 import App from '../App';
 import * as service from '../src/lib/reservationService';
@@ -34,7 +34,6 @@ jest.mock('../src/lib/platformService', () => ({
 }));
 
 const mocked = service as jest.Mocked<typeof service>;
-const mockedPlatform = jest.requireMock('../src/lib/platformService') as { listOfferMedia: jest.Mock; listFeed: jest.Mock; listProviderProfiles: jest.Mock };
 
 function flattenText(children: unknown): string {
   if (typeof children === 'string' || typeof children === 'number') return String(children);
