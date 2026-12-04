@@ -5,7 +5,7 @@ import App from '../App';
 import * as service from '../src/lib/reservationService';
 
 // Recorrido con SHARED_CATALOG_ENABLED encendido; flow.test.tsx cubre el flag apagado.
-jest.mock('../src/config/featureFlags', () => ({ SHARED_CATALOG_ENABLED: true }));
+jest.mock('../src/config/featureFlags', () => ({ SHARED_CATALOG_ENABLED: true, DEMO_CATALOG_ENABLED: true }));
 jest.mock('react-native-safe-area-context', () => {
   const ReactNative = require('react');
   return {

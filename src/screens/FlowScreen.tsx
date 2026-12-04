@@ -17,7 +17,7 @@ import { homeMock as data } from '../data/homeMock';
 import type { Language, Offer, OfferCategory } from '../data/homeMock';
 import { loadDemoState, saveDemoState } from '../lib/demoStorage';
 import { ReservationPortal } from './ReservationPortal';
-import { SHARED_CATALOG_ENABLED } from '../config/featureFlags';
+import { DEMO_CATALOG_ENABLED, SHARED_CATALOG_ENABLED } from '../config/featureFlags';
 import { portalCopy } from '../i18n/portalCopy';
 import { deviceLanguage, loadLanguage, saveLanguage } from '../lib/languagePreference';
 import { mapsUrl } from '../utils/maps';
@@ -74,6 +74,8 @@ const copy = {
     sharedUnknown: 'Cupo por confirmar en el portal',
     bookInPortal: 'Reservar en el portal',
     catalogFallback: 'No se pudieron leer las ofertas publicadas; se muestra solo el catálogo de ejemplo.',
+    catalogUnavailable: 'No se pudieron cargar las ofertas. Revisa tu conexión.',
+    retry: 'Reintentar',
     catalogLoading: 'Cargando ofertas publicadas…',
     available: 'Disponible en demo',
     limited: 'Cupos limitados · demo',
@@ -184,6 +186,8 @@ const copy = {
     sharedUnknown: 'Vagas a confirmar no portal',
     bookInPortal: 'Reservar no portal',
     catalogFallback: 'Não foi possível ler as ofertas publicadas; mostrando só o catálogo de exemplo.',
+    catalogUnavailable: 'Não foi possível carregar as ofertas. Verifique sua conexão.',
+    retry: 'Tentar de novo',
     catalogLoading: 'Carregando ofertas publicadas…',
     available: 'Disponível na demo',
     limited: 'Poucas vagas · demo',
@@ -294,6 +298,8 @@ const copy = {
     sharedUnknown: 'Availability to be confirmed in the portal',
     bookInPortal: 'Book in the portal',
     catalogFallback: 'Published offers could not be loaded; showing the sample catalog only.',
+    catalogUnavailable: 'Offers could not be loaded. Check your connection.',
+    retry: 'Try again',
     catalogLoading: 'Loading published offers…',
     available: 'Available in demo',
     limited: 'Limited spots · demo',
@@ -474,7 +480,7 @@ export function FlowScreen() {
   const [draftQuantity, setDraftQuantity] = useState(1);
   const [draftNights, setDraftNights] = useState(1);
   const words = copy[language];
-  const catalog = useCatalog(SHARED_CATALOG_ENABLED);
+  const catalog = useCatalog(SHARED_CATALOG_ENABLED, DEMO_CATALOG_ENABLED);
   const selectedOffer = catalog.offers.find(offer => offer.id === selectedOfferId);
   // Solo las ofertas de ejemplo entran al viaje demo; las compartidas se reservan en el portal.
   const pricedItems = useMemo(
@@ -699,6 +705,7 @@ export function FlowScreen() {
             offers={matchingOffers}
             categories={catalog.categories}
             catalogSource={catalog.source}
+            onRetryCatalog={catalog.reload}
             selectedCategory={selectedCategory}
             query={query}
             onQuery={setQuery}
@@ -827,10 +834,21 @@ function Header({
   );
 }
 
-function CatalogNotice({ source, words }: { source: CatalogSource; words: Words }) {
+function CatalogNotice({ source, words, onRetry }: { source: CatalogSource; words: Words; onRetry: () => void }) {
   if (source === 'loading') return <Text style={styles.exampleCaption}>{words.catalogLoading}</Text>;
-  if (source === 'demo_fallback') return <Text style={styles.exampleCaption}>{words.catalogFallback}</Text>;
-  return null;
+  if (source !== 'demo_fallback') return null;
+  // Sin catálogo de ejemplo (release) el fallo deja la lista vacía: se dice y se ofrece reintentar.
+  if (!DEMO_CATALOG_ENABLED) {
+    return (
+      <View style={styles.retryRow}>
+        <Text style={styles.retryText} accessibilityRole="alert">{words.catalogUnavailable}</Text>
+        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retryButton}>
+          <Text style={styles.retryButtonText}>{words.retry}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  return <Text style={styles.exampleCaption}>{words.catalogFallback}</Text>;
 }
 
 function HomeView({
@@ -848,7 +866,7 @@ function HomeView({
   onCategory: (category: OfferCategory) => void;
   onExplore: () => void;
   onOffer: (offer: Offer) => void;
-  catalog: Catalog & { source: CatalogSource; feed?: FeedPost[] };
+  catalog: Catalog & { source: CatalogSource; feed?: FeedPost[]; demoEnabled: boolean; reload: () => void };
 }) {
   return (
     <>
@@ -866,7 +884,7 @@ function HomeView({
           ) : null}
         </View>
       </View>
-      <CatalogNotice source={catalog.source} words={words} />
+      <CatalogNotice source={catalog.source} words={words} onRetry={catalog.reload} />
       {catalog.feed?.length ? (
         <OfferFeed posts={catalog.feed} offers={catalog.offers} language={language} onOffer={onOffer} />
       ) : null}
@@ -881,7 +899,7 @@ function HomeView({
           >
             <Icon name={CATEGORY_ICONS[category.id]} size={21} color={colors.sea} />
             <Text style={styles.homeCategoryName}>{category.label[language]}</Text>
-            <Text style={styles.categoryCount}>{category.count}{catalog.source === 'shared' ? '' : ' · demo'}</Text>
+            <Text style={styles.categoryCount}>{category.count}{catalog.source === 'shared' || !catalog.demoEnabled ? '' : ' · demo'}</Text>
           </Pressable>
         ))}
       </View>
@@ -905,6 +923,7 @@ function ExploreView({
   offers,
   categories,
   catalogSource,
+  onRetryCatalog,
   selectedCategory,
   query,
   onQuery,
@@ -925,6 +944,7 @@ function ExploreView({
   offers: Offer[];
   categories: Catalog['categories'];
   catalogSource: CatalogSource;
+  onRetryCatalog: () => void;
   selectedCategory: OfferCategory | null;
   query: string;
   onQuery: (value: string) => void;
@@ -987,7 +1007,7 @@ function ExploreView({
         />
       ) : null}
       {filterDate || filterPeople ? <Text style={styles.exampleCaption}>{words.filterHint}</Text> : null}
-      <CatalogNotice source={catalogSource} words={words} />
+      <CatalogNotice source={catalogSource} words={words} onRetry={onRetryCatalog} />
       <Text style={styles.resultCount}>{offers.length} {catalogSource === 'shared' ? words.sharedResults : words.results}</Text>
       {offers.length ? (
         <View style={styles.offerList}>
@@ -1645,7 +1665,7 @@ function BottomNav({
     { id: 'explore', label: words.explore as string, icon: 'search' },
     { id: 'trip', label: words.tripTab as string, icon: 'boat' },
     { id: 'operations', label: words.accountTab as string, icon: 'user' },
-  ];
+  ].filter(tab => DEMO_CATALOG_ENABLED || tab.id !== 'trip') as typeof tabs;
   return (
     <View style={styles.bottomNav}>
       {tabs.map(tab => {
@@ -1703,6 +1723,10 @@ const styles = StyleSheet.create({
   homeCategoryName: { marginTop: 5, fontSize: 14, fontWeight: '600', color: colors.text },
   categoryCount: { marginTop: 2, fontSize: 10, color: colors.muted },
   offerList: { gap: 8 },
+  retryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, marginHorizontal: 12 },
+  retryText: { flex: 1, fontSize: 12, color: colors.text },
+  retryButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.sea },
+  retryButtonText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   exampleCaption: { marginTop: 4, marginLeft: 12, fontSize: 8, fontWeight: '600', color: colors.muted, letterSpacing: 0.5 },
   primaryButton: { minHeight: 52, marginTop: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, backgroundColor: colors.dark, borderRadius: radius.pill },
   primaryButtonText: { fontSize: 15, fontWeight: '600', color: colors.onDark },

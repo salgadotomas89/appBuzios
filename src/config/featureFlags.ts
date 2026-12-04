@@ -1,12 +1,17 @@
 // Interruptores de funcionalidades que dependen del backend compartido.
 //
 // SHARED_CATALOG_ENABLED suma al catálogo de la demo las ofertas publicadas en InsForge
-// (tablas connectical_*). Desde el 17-11-2026 buziosflow tiene las 26 migraciones aplicadas: se enciende en los
-// builds de desarrollo (__DEV__: `npm run ios` en el simulador), que son la versión de ensayo, y sigue apagado en
-// release hasta decidir el lanzamiento. Los pagos son simulados en ambos casos.
+// (tablas connectical_*). buziosflow tiene las 26 migraciones aplicadas desde el 17-11-2026; desde la candidata 1.0
+// (04-12-2026) está encendido también en release, porque sin él una build release solo tendría ofertas de ejemplo.
+// Los pagos son simulados en ambos casos.
 // Es una constante y no una variable de .env porque react-native-dotenv está configurado con
 // allowUndefined: false y una variable nueva rompería cualquier .env local existente.
-export const SHARED_CATALOG_ENABLED: boolean = __DEV__;
+export const SHARED_CATALOG_ENABLED = true;
+
+// DEMO_CATALOG_ENABLED mezcla las ofertas de ejemplo de src/data/homeMock.ts (ficticias, con reserva demo y la
+// pestaña «Mi viaje») con las publicadas. Solo en desarrollo: una build release nunca muestra ofertas inventadas
+// al público; ahí el catálogo es solo el de buziosflow y las reservas reales están en «Mi cuenta».
+export const DEMO_CATALOG_ENABLED: boolean = __DEV__;
 
 // OFFER_PHOTOS_ENABLED muestra a los proveedores el gestor de fotos (src/components/OfferPhotoManager.tsx), que sube
 // por la función offer-media. Desde el 17-11-2026 buziosflow tiene migraciones, bucket privado, función, URL y limpieza

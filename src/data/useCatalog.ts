@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isInsforgeConfigured } from '../lib/insforge';
 import {
   listPublishedAvailability,
@@ -32,7 +32,11 @@ export type CatalogSource = 'demo' | 'loading' | 'shared' | 'demo_fallback';
 
 // Con el flag apagado o sin InsForge configurado devuelve el catálogo de ejemplo sin tocar la red.
 // Si la lectura falla, sigue con el ejemplo e informa 'demo_fallback' para que la pantalla lo diga.
-export function useCatalog(sharedEnabled: boolean): Catalog & { source: CatalogSource; feed: FeedPost[] } {
+// Sin ejemplo (release), un fallo de lectura deja el catálogo vacío y `reload` permite reintentar.
+export function useCatalog(
+  sharedEnabled: boolean,
+  demoEnabled = true,
+): Catalog & { source: CatalogSource; feed: FeedPost[]; demoEnabled: boolean; reload: () => void } {
   const active = sharedEnabled && isInsforgeConfigured();
   const [shared, setShared] = useState<{
     offers: SharedOffer[];
@@ -43,10 +47,12 @@ export function useCatalog(sharedEnabled: boolean): Catalog & { source: CatalogS
   } | null>(null);
   const [feed, setFeed] = useState<FeedPost[]>([]);
   const [source, setSource] = useState<CatalogSource>(active ? 'loading' : 'demo');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!active) return;
     let mounted = true;
+    if (attempt > 0) setSource('loading');
     (async () => {
       try {
         const offers = await listSharedOffers();
@@ -73,11 +79,12 @@ export function useCatalog(sharedEnabled: boolean): Catalog & { source: CatalogS
     return () => {
       mounted = false;
     };
-  }, [active]);
+  }, [active, attempt]);
 
   const catalog = useMemo(
-    () => buildCatalog(homeMock.offers, homeMock.categories, shared, buziosIsoDate()),
-    [shared],
+    () => buildCatalog(demoEnabled ? homeMock.offers : [], homeMock.categories, shared, buziosIsoDate()),
+    [shared, demoEnabled],
   );
-  return { ...catalog, source, feed };
+  const reload = useCallback(() => setAttempt(value => value + 1), []);
+  return { ...catalog, source, feed, demoEnabled, reload };
 }
