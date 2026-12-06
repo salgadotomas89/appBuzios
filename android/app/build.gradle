@@ -3,6 +3,13 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 /**
+ * Variante «Búzios Flow DEMO» (datos ficticios, sin red ni pagos): solo con -PbuziosDemo=true, que pasa
+ * scripts/demo/build-android-apk.sh. Usa index.demo.js, el paquete com.buziosflow.demo (convive con la app normal) y
+ * el nombre «Búzios Flow DEMO». Sin la propiedad, la build es exactamente la de producción.
+ */
+def buziosDemo = project.findProperty('buziosDemo')?.toString() == 'true'
+
+/**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
@@ -50,6 +57,12 @@ react {
     //   The list of flags to pass to the Hermes compiler. By default is "-O", "-output-source-map"
     // hermesFlags = ["-O", "-output-source-map"]
 
+    if (buziosDemo) {
+        entryFile = file("../../index.demo.js")
+        // react-native-dotenv no invalida la caché de Metro al cambiar BUZIOS_ENV_FILE.
+        extraPackagerArgs = ["--reset-cache"]
+    }
+
     /* Autolinking */
     autolinkLibrariesWithApp()
 }
@@ -84,6 +97,18 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        if (buziosDemo) {
+            applicationId "com.buziosflow.demo"
+            versionNameSuffix "-demo"
+        }
+    }
+    if (buziosDemo) {
+        // Superpone app_name = «Búzios Flow DEMO» sobre src/main/res solo en el release de la demo.
+        sourceSets {
+            release {
+                res.srcDir 'src/buziosDemo/res'
+            }
+        }
     }
     signingConfigs {
         debug {

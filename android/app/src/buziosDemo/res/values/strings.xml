@@ -1,0 +1,4 @@
+<!-- Solo se usa con -PbuziosDemo=true (ver android/app/build.gradle). -->
+<resources>
+    <string name="app_name">Búzios Flow DEMO</string>
+</resources>
