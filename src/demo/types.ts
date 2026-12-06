@@ -48,6 +48,8 @@ export type DemoPromotion = {
   endsOn: string;
   /** Flow Agora: cupos reales que quedan a este precio (nunca escasez ficticia). */
   remainingUnits?: number;
+  /** early_booking: días mínimos de antelación entre hoy y la fecha de servicio (por defecto 14). Opcional. */
+  minDaysAhead?: number;
 };
 
 export type DemoVariant = { id: string; label: Localized; stock: number };
