@@ -45,7 +45,7 @@ plist="$app/Info.plist"
 id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")
 name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$plist")
 [ "$id" = "$bundle_id" ] && [ "$name" = "Búzios Flow DEMO" ] || { echo "Info.plist inesperado: $id / $name" >&2; exit 1; }
-echo "Bundle $id, nombre «$name»"
+echo "Bundle $id, nombre «${name}»"
 demo_scan_bundle "$app/main.jsbundle"
 
 sha=$(git -C "$repo" rev-parse --short HEAD)
