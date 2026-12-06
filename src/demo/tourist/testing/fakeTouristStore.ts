@@ -222,6 +222,8 @@ export function createFakeTouristStore(): DemoStore & { placed: QuoteInput[] } {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    today: () => '2026-12-20',
+    refreshDay: () => false,
     reset: () => undefined,
   };
 

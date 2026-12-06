@@ -30,7 +30,7 @@ import { buildOffers, buildSampleOffer } from './data/offers';
 import { DEMO_PLANS } from './data/plans';
 import { buildPosts } from './data/posts';
 import { buildCeoOverview, buildStats } from './data/stats';
-import { addDays, buziosDate, daysBetween, isIsoDate } from './data/dates';
+import { addDays, buziosDate, daysBetween, isIsoDate, windowDates } from './data/dates';
 import { createRandom, seedFrom } from './data/random';
 
 const MAX_QUANTITY = 20;
@@ -80,8 +80,9 @@ type Pricing = {
   lastMinuteUnits: number;
 };
 
-export function createDemoStore(now?: Date): DemoStore {
-  const clock = () => (now ? new Date(now.getTime()) : new Date());
+/** `now`: instante fijo o reloj (pruebas). Por defecto, la hora del teléfono. */
+export function createDemoStore(now?: Date | (() => Date)): DemoStore {
+  const clock = () => (typeof now === 'function' ? now() : now ? new Date(now.getTime()) : new Date());
   const listeners = new Set<() => void>();
 
   // Estado (lo rellena initState).
@@ -129,6 +130,40 @@ export function createDemoStore(now?: Date): DemoStore {
     for (const listener of Array.from(listeners)) {
       listener();
     }
+  }
+
+  /**
+   * Cambio de día en Búzios con la app abierta (o en segundo plano): mueve «hoy» y la ventana de 30 días sin borrar
+   * pedidos, favoritos ni altas. Las fechas pasadas salen del calendario, las nuevas entran con el cupo del catálogo
+   * y las promociones (relativas a «hoy») se recalculan; Flow Agora empieza el día con su cupo nuevo.
+   */
+  function rollDay(): boolean {
+    const next = buziosDate(clock());
+    if (next <= today) {
+      return false;
+    }
+    const fresh = new Map(buildOffers(next).map(o => [o.id, o]));
+    const window = windowDates(next);
+    offers = offers.map(old => {
+      const base = fresh.get(old.id);
+      const moved: DemoOffer = { ...old };
+      if (old.freeUnitsByDate) {
+        const free: Record<string, number> = {};
+        for (const date of window) {
+          free[date] = old.freeUnitsByDate[date] ?? base?.freeUnitsByDate?.[date] ?? (old.priceMode === 'night' ? 3 : 10);
+        }
+        moved.freeUnitsByDate = free;
+      }
+      if (base?.promotion) {
+        moved.promotion = base.promotion;
+      }
+      return moved;
+    });
+    // Las unidades de Flow Agora vendidas ayer no vuelven a la promoción de hoy si se cancela el pedido.
+    lastMinuteByOrder = new Map();
+    today = next;
+    emit();
+    return true;
   }
 
   const categoryOf = (id: string) => categories.find(c => c.id === id);
@@ -621,6 +656,8 @@ export function createDemoStore(now?: Date): DemoStore {
         listeners.delete(listener);
       };
     },
+    today: () => today,
+    refreshDay: () => rollDay(),
     reset: () => {
       initState();
       emit();

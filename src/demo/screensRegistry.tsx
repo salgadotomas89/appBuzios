@@ -13,6 +13,8 @@ export type DemoScreenProps = {
   language: DemoLanguage;
   /** Cambia de pestaña (p. ej. tras una compra simulada, ir a Pedidos). */
   onNavigate?: (tab: DemoTabId) => void;
+  /** «Ver meus pedidos» (tras confirmar una compra): lleva a la pestaña Pedidos. */
+  onViewOrders?: () => void;
 };
 
 export type DemoScreen = ComponentType<DemoScreenProps>;

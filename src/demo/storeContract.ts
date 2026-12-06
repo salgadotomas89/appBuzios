@@ -127,6 +127,11 @@ export interface DemoStore {
   currentEstablishmentId(): string;
   setCurrentEstablishment(id: string): void;
 
+  /** «Hoy» en hora de Búzios (UTC−3), 'YYYY-MM-DD'. */
+  today(): string;
+  /** Si cambió el día en Búzios desde la última vez, avanza «hoy» y el calendario SIN perder pedidos. true si cambió. */
+  refreshDay(): boolean;
   subscribe(listener: () => void): () => void;
+  /** Vuelve al estado inicial: borra pedidos, altas, favoritos y cambios de política. */
   reset(): void;
 }
