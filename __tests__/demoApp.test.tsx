@@ -49,12 +49,12 @@ it('renders the demo banner in Portuguese and switches tabs and language', async
   await press(renderer, 'demo-tab-business');
   expect(renderer.root.findAll(node => node.props.testID === 'demo-screen-business').length).toBeGreaterThan(0);
   expect(renderer.root.findAll(node => node.props.testID === 'demo-screen-home')).toHaveLength(0);
-  expect(texts(renderer)).toContain('Painel do negócio');
+  expect(texts(renderer)).toContain('Búzios Flow para negócios');
 
   await press(renderer, 'demo-language-es');
   const spanish = texts(renderer);
   expect(spanish).toContain('Búzios Flow · DEMO — datos ficticios, pago simulado');
-  expect(spanish).toContain('Panel del negocio');
+  expect(spanish).toContain('Búzios Flow para negocios');
   expect(spanish).toContain('Negocio');
   expect(spanish).toContain('Inicio');
 

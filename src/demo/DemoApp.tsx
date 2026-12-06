@@ -46,7 +46,9 @@ export function DemoApp() {
         </View>
       </SafeAreaView>
       <View style={styles.body}>
-        <Screen language={language} onNavigate={setTab} />
+        <View style={styles.screen} testID={`demo-screen-${tab}`}>
+          <Screen language={language} onNavigate={setTab} />
+        </View>
       </View>
       <SafeAreaView edges={['bottom']} style={styles.bottomSafe}>
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -74,6 +76,7 @@ export function DemoApp() {
 export default DemoApp;
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   topSafe: { backgroundColor: '#0B3954' },
   banner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
   bannerText: { flex: 1, color: '#FFFFFF', fontSize: 13, fontWeight: '600' },

@@ -20,7 +20,10 @@ type HubRole = 'proveedor' | 'ceo';
 const PROVIDER_TABS: Tab[] = ['panel', 'stats', 'finance', 'signup', 'plans'];
 const CEO_TABS: Tab[] = ['ceo', 'finance', 'plans', 'signup'];
 
-export function ProviderHubScreen({ language: initialLanguage = 'pt' }: { language?: DemoLanguage }) {
+export function ProviderHubScreen({ language: languageProp }: { language?: DemoLanguage }) {
+  const initialLanguage = languageProp ?? 'pt';
+  // Con idioma fijado por el contenedor (DemoApp) se oculta el selector propio.
+  const controlled = languageProp !== undefined;
   const store = useDemoStore();
   const [language, setLanguage] = useState<DemoLanguage>(initialLanguage);
   useEffect(() => setLanguage(initialLanguage), [initialLanguage]);
@@ -42,10 +45,12 @@ export function ProviderHubScreen({ language: initialLanguage = 'pt' }: { langua
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <Badge tone="accent" text={t.demoBadge} />
-          <View style={styles.langs} accessibilityLabel={t.language}>
-            <Chip label="PT" accessibilityLabel="Português" selected={language === 'pt'} onPress={() => setLanguage('pt')} />
-            <Chip label="ES" accessibilityLabel="Español" selected={language === 'es'} onPress={() => setLanguage('es')} />
-          </View>
+          {controlled ? null : (
+            <View style={styles.langs} accessibilityLabel={t.language}>
+              <Chip label="PT" accessibilityLabel="Português" selected={language === 'pt'} onPress={() => setLanguage('pt')} />
+              <Chip label="ES" accessibilityLabel="Español" selected={language === 'es'} onPress={() => setLanguage('es')} />
+            </View>
+          )}
         </View>
         <Text style={styles.title} accessibilityRole="header">
           {t.hubTitle}
