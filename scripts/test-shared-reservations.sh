@@ -1736,11 +1736,18 @@ rc_sql "update public.connectical_profiles set role = 'admin' where user_id = '$
 as_user "$rc_former_admin" "select public.connectical_admin_set_media_moderation('$rc_media', 'approved', '');" >/dev/null
 rc_sql "update public.connectical_profiles set role = 'traveler' where user_id = '$rc_former_admin';" >/dev/null
 [ "$(rc_sql "select moderated_by from public.connectical_offer_media where id = '$rc_media';")" = "$rc_former_admin" ] || { echo "Photo not moderated by the admin" >&2; exit 1; }
-# La marca puesta a mano por otra sesión no abre el guardián: solo la propia cuenta y hacia una lápida.
+# Un cliente no puede poner la marca de eliminación ni consultarla, y sin ella el guardián sigue cerrado aunque la
+# sesión sea la del moderador y el destino una lápida.
 rc_fake_tomb='e1000000-0000-4000-8000-0000000000aa'
 rc_sql "insert into auth.users (id, email) values ('$rc_fake_tomb', 'deleted+$rc_fake_tomb@deleted.invalid');" >/dev/null
-if docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select set_config('request.jwt.claim.sub','$rc_traveler',false), set_config('connectical.account_deletion','$rc_former_admin',false); update public.connectical_offer_media set moderated_by = '$rc_fake_tomb' where id = '$rc_media';" >/dev/null 2>&1; then
-  echo "Another session moved moderated_by using the deletion flag" >&2; exit 1
+if docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "set session authorization integration_session; set role authenticated; select set_config('request.jwt.claim.sub','$rc_former_admin',false); insert into public.connectical_account_deletion_marks (txid, user_id) values (txid_current(), '$rc_former_admin');" >/dev/null 2>&1; then
+  echo "A client wrote the account deletion mark" >&2; exit 1
+fi
+if docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "set session authorization integration_session; set role authenticated; select set_config('request.jwt.claim.sub','$rc_former_admin',false); select public.connectical_account_deletion_in_progress('$rc_former_admin');" >/dev/null 2>&1; then
+  echo "A client called the account deletion probe" >&2; exit 1
+fi
+if docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select set_config('request.jwt.claim.sub','$rc_former_admin',false); update public.connectical_offer_media set moderated_by = '$rc_fake_tomb' where id = '$rc_media';" >/dev/null 2>&1; then
+  echo "The former moderator moved moderated_by without an account deletion in progress" >&2; exit 1
 fi
 rc_sql "delete from auth.users where id = '$rc_fake_tomb';" >/dev/null
 [ "$(as_user "$rc_former_admin" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "A former admin who moderated photos could not delete the account" >&2; exit 1; }

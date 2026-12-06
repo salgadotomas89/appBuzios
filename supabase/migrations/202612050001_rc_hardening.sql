@@ -242,6 +242,33 @@ grant execute on function public.connectical_admin_settle_refund(uuid, text) to 
 
 -- 3. Eliminación de la cuenta -----------------------------------------------------------------------------------
 
+-- Marca de «eliminación en curso» por transacción (3g). InsForge rechaza cualquier migración que mencione la función
+-- de configuración de sesión de PostgreSQL, así que la marca es una fila con el txid de la transacción: la escribe
+-- connectical_delete_my_account, la borra al terminar y, si algo falla, desaparece con el rollback. Ningún cliente
+-- puede leerla ni escribirla.
+create table if not exists public.connectical_account_deletion_marks (
+  txid bigint primary key,
+  user_id uuid not null,
+  created_at timestamptz not null default now()
+);
+alter table public.connectical_account_deletion_marks enable row level security;
+revoke all on table public.connectical_account_deletion_marks from public, anon, authenticated;
+
+-- ¿Esta transacción está eliminando la cuenta p_user_id? Solo puede ser cierto dentro de connectical_delete_my_account.
+create or replace function public.connectical_account_deletion_in_progress(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.connectical_account_deletion_marks
+    where txid = txid_current() and user_id = p_user_id
+  );
+$$;
+revoke all on function public.connectical_account_deletion_in_progress(uuid) from public, anon, authenticated;
+
 -- Igual que en 202612040001, con los cambios 3a-3g marcados «Nuevo».
 create or replace function public.connectical_delete_my_account(p_confirmation text)
 returns boolean
@@ -371,7 +398,8 @@ begin
   delete from auth.email_otps where lower(email) = lower(v_email);
 
   -- Nuevo (3g): el guardián de moderación de fotos admite que moderated_by pase de esta cuenta a la lápida.
-  perform set_config('connectical.account_deletion', v_uid::text, true);
+  insert into public.connectical_account_deletion_marks (txid, user_id) values (txid_current(), v_uid)
+    on conflict (txid) do update set user_id = excluded.user_id, created_at = now();
 
   insert into auth.users (id, email, password, email_verified, profile, metadata)
   values (v_tombstone, 'deleted+' || v_tombstone::text || '@deleted.invalid', null, false, '{}'::jsonb, '{}'::jsonb);
@@ -387,6 +415,9 @@ begin
     join pg_namespace n on n.oid = t.relnamespace
     where n.nspname = 'public' and t.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped
       and a.atttypid = 'uuid'::regtype and a.attgenerated = ''
+      -- La marca de esta eliminación tiene que seguir apuntando a la cuenta hasta el final (la consulta el guardián
+      -- de fotos durante este mismo bucle) y se borra después.
+      and t.relname <> 'connectical_account_deletion_marks'
     order by t.relname, a.attname
   loop
     execute format('update %I.%I set %I = $1 where %I = $2', v_col.sch, v_col.tbl, v_col.col, v_col.col)
@@ -401,6 +432,7 @@ begin
     join pg_namespace n on n.oid = t.relnamespace
     where n.nspname = 'public' and t.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped
       and a.atttypid = 'uuid'::regtype
+      and t.relname <> 'connectical_account_deletion_marks'
   loop
     execute format('select exists (select 1 from %I.%I where %I = $1)', v_col.sch, v_col.tbl, v_col.col)
       into v_left using v_uid;
@@ -412,7 +444,7 @@ begin
   update public.connectical_admin_audit_log set target_id = v_tombstone::text where target_id = v_uid::text;
 
   delete from auth.users where id = v_uid;
-  perform set_config('connectical.account_deletion', '', true);
+  delete from public.connectical_account_deletion_marks where txid = txid_current();
 
   insert into public.connectical_admin_audit_log (actor_user_id, action, target_table, target_id, details)
   values (null, 'account_deleted', 'auth.users', v_tombstone::text,
@@ -516,7 +548,7 @@ begin
   -- Nuevo: la eliminación de la cuenta del moderador pasa moderated_by a su lápida.
   if old.moderated_by is not null
      and new.moderated_by is distinct from old.moderated_by
-     and nullif(current_setting('connectical.account_deletion', true), '') = old.moderated_by::text
+     and public.connectical_account_deletion_in_progress(old.moderated_by)
      and auth.uid() = old.moderated_by
      and (new.moderation_status, new.moderation_note, new.moderated_at)
          is not distinct from (old.moderation_status, old.moderation_note, old.moderated_at)
