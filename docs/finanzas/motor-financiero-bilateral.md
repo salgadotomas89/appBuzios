@@ -711,7 +711,7 @@ rate_bps, amount_cents)` que calcula sobre el ingreso bruto sin alterar la fila 
 Prefijo de fecha a fijar al implementar; deben ordenar después de `202612050001` (29). Cada una con rollback en
 `docs/rollback/`, ensayo en el laboratorio (`npm run lab:up`, `scripts/test-migration-upgrade.sh`), actualización
 de `supabase/checks/expected_schema_inventory.txt` y del procedimiento de producción (como
-`procedimiento-produccion-migraciones-27-28.md`). Respaldo verificado antes de aplicar (`scripts/backup-verified.sh`).
+`procedimiento-produccion-migraciones-27-29.md`). Respaldo verificado antes de aplicar (`scripts/backup-verified.sh`).
 
 | # | Archivo propuesto | Contenido | Efecto en la app actual |
 | --- | --- | --- | --- |

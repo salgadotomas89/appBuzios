@@ -26,7 +26,7 @@
 --     expresa (un UPDATE con `db query`), nunca un efecto de la vuelta atrás.
 --
 -- Ensayada el 06-12-2026 sobre una restauración aislada del respaldo verificado de buziosflow
--- (20261206_020802_snapshot), aplicada como project_admin: docs/procedimiento-produccion-migraciones-27-28.md.
+-- (20261206_020802_snapshot), aplicada como project_admin: docs/procedimiento-produccion-migraciones-27-29.md.
 
 update public.connectical_settings set value = 'false'::jsonb, updated_at = now()
 where key = 'simulated_payments_enabled'
