@@ -540,7 +540,10 @@ async function main() {
   check('a pending provider application is rejected and anonymized when its applicant leaves', applicantGone.data === true &&
     sql(`select status || '|' || contact_name from public.connectical_provider_applications where id = '${pendingApp.data}'`) === 'rejected|Cuenta eliminada', applicantGone.error?.message ?? pendingApp.error?.message);
 
-  // Una reserva cobrada y cancelada sin reembolso bloquea hasta que la administración devuelve el dinero.
+  // Una reserva cobrada y cancelada sin reembolso bloquea hasta que la administración devuelve el dinero. Desde la
+  // migración 29 un pago simulado no bloquea (no hay dinero real que devolver): la reserva se marca como cobrada por
+  // una pasarela, como quedaría tras un webhook real.
+  sql(`update public.connectical_reservations set payment_simulated = false where id = '${live.data?.id}'`);
   const owed = await del(traveler, 'delete');
   check('a paid cancelled booking without refund blocks the deletion', errorCode(owed.error) === 'account_has_pending_refunds', owed.error?.message);
   const owedAmount = Number(sql(`select amount_cents from public.connectical_reservations where id = '${live.data?.id}'`));

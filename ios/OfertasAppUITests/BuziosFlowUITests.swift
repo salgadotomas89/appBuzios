@@ -279,15 +279,16 @@ final class BuziosFlowUITests: XCTestCase {
     seeStarting("Confirmada · R$")
     shot("historial")
 
+    // Con una reserva confirmada por delante, la cuenta no se puede eliminar (202612040001). Desde la migración 29
+    // un pago simulado ya no cuenta como reembolso pendiente: ese bloqueo lo cubren el e2e y el harness de SQL.
+    deleteAccount()
+    seeStarting("Tienes reservas en curso o pendientes de pago", 20)
+    shot("eliminar-rechazado-reserva-activa")
+
     tap("Cancelar \(BuziosFlowUITests.reservationId)")
     shot("cancelar-motivo")
     seeStarting("Cancelada", 30)
     shot("cancelada")
-
-    // Cobrada y cancelada sin reembolso: la cuenta no se puede eliminar todavía (202612040001).
-    deleteAccount()
-    seeStarting("Hay un pago tuyo o de tu negocio pendiente de devolución", 20)
-    shot("eliminar-rechazado-reembolso")
   }
 
   func deleteAccount() {
