@@ -2,7 +2,7 @@
 // precio base, y muestra en vivo el desglose del motor financiero con una barra apilada.
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { computeBreakdown, DEFAULT_POLICY } from '../../lib/financialEngine';
+import { DEFAULT_POLICY, tryComputeBreakdown } from '../../lib/financialEngine';
 import { colors } from '../../theme';
 import type { DemoStore, FinancialPolicy } from '../storeContract';
 import type { DemoPaymentMethod } from '../types';
@@ -26,7 +26,10 @@ export function FinanceSimulator({ store, t }: { store: DemoStore; t: ProviderCo
   const [method, setMethod] = useState<DemoPaymentMethod>(() => referenceMethod());
   const parsed = parseReais(priceText);
   const subtotalCents = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-  const breakdown = subtotalCents ? computeBreakdown({ subtotalCents, policy, method }) : null;
+  // Sin lanzar en el render: un precio fuera de rango (p. ej. «0,5» al teclear «0,50» con Pix) o una política que
+  // deja la liquidación negativa muestran «valor fora do intervalo» en vez de cerrar la app.
+  const breakdown = subtotalCents ? tryComputeBreakdown({ subtotalCents, policy, method }) : null;
+  const outOfRange = priceText.trim() !== '' && !breakdown;
   const processing = policy.processing[method];
 
   function update(patch: Partial<FinancialPolicy>) {
@@ -59,6 +62,11 @@ export function FinanceSimulator({ store, t }: { store: DemoStore; t: ProviderCo
             <Chip key={cents} label={brl(cents)} selected={subtotalCents === cents} onPress={() => setPriceText(brl(cents).replace('R$ ', ''))} />
           ))}
         </View>
+        {outOfRange ? (
+          <Text style={ui.error} accessibilityLiveRegion="polite" testID="finance-out-of-range">
+            {t.signup.outOfRange}
+          </Text>
+        ) : null}
       </Card>
 
       {breakdown ? (

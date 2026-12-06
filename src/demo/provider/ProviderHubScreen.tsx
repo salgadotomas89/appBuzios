@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme';
+import { useDemoBackHandler } from '../backHandling';
 import { useDemoStore } from '../useDemoStore';
 import type { DemoLanguage, DemoPlanId } from '../types';
 import { CeoPanel } from './CeoPanel';
@@ -34,6 +35,13 @@ export function ProviderHubScreen({ language: languageProp }: { language?: DemoL
   const [chosenPlan, setChosenPlan] = useState<DemoPlanId | null>(null);
   const t = providerCopy[language];
   const currentId = store.currentEstablishmentId();
+
+  // Atrás de Android: desde una pestaña interna vuelve a la primera (Painel o Visão CEO) antes de salir de Negócio.
+  useDemoBackHandler(() => {
+    if (activeTab === tabs[0]) return false;
+    setTab(tabs[0]);
+    return true;
+  }, 1);
 
   function switchRole(next: HubRole) {
     store.setRole(next);
@@ -85,7 +93,12 @@ export function ProviderHubScreen({ language: languageProp }: { language?: DemoL
         ))}
       </ScrollView>
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag">
         {activeTab === 'panel' ? <ProviderPanel store={store} t={t} language={language} /> : null}
         {activeTab === 'stats' ? <StatsPanel store={store} t={t} language={language} /> : null}
         {activeTab === 'finance' ? <FinanceSimulator store={store} t={t} /> : null}

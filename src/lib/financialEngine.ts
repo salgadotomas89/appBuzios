@@ -194,3 +194,15 @@ export function totalsByMethod(subtotalCents: number, policy: FinancialPolicy): 
   }
   return out;
 }
+
+/**
+ * Como computeBreakdown, pero devuelve null en vez de lanzar (importe fuera de rango, política que deja la
+ * liquidación negativa…). Para pantallas que calculan durante el render: un error ahí cerraría la app.
+ */
+export function tryComputeBreakdown(input: BreakdownInput): DemoBreakdown | null {
+  try {
+    return computeBreakdown(input);
+  } catch {
+    return null;
+  }
+}

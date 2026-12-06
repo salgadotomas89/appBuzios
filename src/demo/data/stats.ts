@@ -4,7 +4,7 @@
 
 import type { CeoOverview, FinancialPolicy } from '../storeContract';
 import type { DemoCategory, DemoEstablishment, DemoOffer, DemoOrder, DemoPlan, DemoPlanId, DemoPost, DemoStats } from '../types';
-import { computeBreakdown } from '../../lib/financialEngine';
+import { tryComputeBreakdown } from '../../lib/financialEngine';
 import { addDays } from './dates';
 import { createRandom, seedFrom } from './random';
 
@@ -114,11 +114,12 @@ export function buildCeoOverview({ establishments, plans, posts, offers, categor
   }
 
   // La base del mes se recalcula con la política vigente: el simulador cambia el ingreso de la plataforma.
-  const base = computeBreakdown({
+  // Sin lanzar en el render del panel CEO aunque el simulador deje una política extrema.
+  const base = tryComputeBreakdown({
     subtotalCents: BASE_MONTH_ORDERS * BASE_AVERAGE_TICKET_CENTS,
     policy,
     method: 'credit',
-  });
+  }) ?? { totalCents: 0, platformRevenueCents: 0 };
   const live = orders.filter(o => o.status !== 'cancelled');
   const grossCents = base.totalCents + live.reduce((sum, o) => sum + o.breakdown.totalCents, 0);
   const platformRevenueCents =
