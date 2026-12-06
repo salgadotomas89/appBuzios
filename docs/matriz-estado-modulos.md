@@ -1,5 +1,8 @@
 # Matriz de estado por módulo — Búzios Flow
 
+> **Desactualizada.** El estado vigente (06-12-2026: Android compila, migraciones 27–29, iOS UI 7/7) está en
+> [estrategia/documento-maestro.md](estrategia/documento-maestro.md) §2. Esta tabla se conserva como historial.
+
 Actualizada el 14-11-2026 (noche); ciclo de catálogo y comercio el 17-11-2026 en `work/mvp-2026-11-16`, sobre la rama `work/dev-2026-11-15`. "Probado" significa con pruebas automatizadas
 en este repositorio (Jest o PostgreSQL 17 local en Docker); **nada está desplegado ni operativo en producción**.
 Actualización 15-11-2026: 17 de 20 migraciones aplicadas y verificadas en el proyecto InsForge buziosflow (sin datos). Las
