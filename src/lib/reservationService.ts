@@ -37,6 +37,8 @@ export type SharedReservation = {
   // Migración 202611170001: código del comprobante (solo el turista dueño y la administración) y check-in.
   voucher_code?: string | null;
   checked_in_at?: string | null;
+  // Migración 202612050001: la administración dio por cerrado el reembolso (no habrá más).
+  refund_settled_at?: string | null;
 };
 
 export type CheckInStatus =
@@ -316,6 +318,12 @@ export async function recordSharedRefund(input: {
     p_reason: input.reason,
     p_idempotency_key: input.idempotencyKey,
   });
+}
+
+// Solo administración. Marca que una reserva cancelada con cobro no tendrá más reembolsos (parcial o ninguno);
+// no mueve dinero. Repetirla no cambia nada.
+export async function settleSharedRefund(reservationId: string, note: string): Promise<SharedReservation> {
+  return callRpc('connectical_admin_settle_refund', { p_reservation_id: reservationId, p_note: note });
 }
 
 export type SessionNotice = 'expired' | 'unavailable' | 'not_persisted' | null;

@@ -50,6 +50,7 @@ import {
   type CommissionTerm,
   type SweepHealth,
   recordSharedRefund,
+  settleSharedRefund,
   type SharedInventory,
   type SharedOffer,
   type SharedProvider,
@@ -223,6 +224,8 @@ export function ReservationPortal({
   const [refundTarget, setRefundTarget] = useState<SharedReservation | null>(null);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  const [settleTarget, setSettleTarget] = useState<SharedReservation | null>(null);
+  const [settleNote, setSettleNote] = useState('');
   // Panel del proveedor en tres pestañas: lo diario (reservas y check-in) primero.
   const [providerTab, setProviderTab] = useState<ProviderTab>('bookings');
   const providerTabChosen = useRef(false);
@@ -549,6 +552,23 @@ export function ReservationPortal({
     });
   }
 
+  function openSettle(reservation: SharedReservation) {
+    setSettleTarget(reservation);
+    setSettleNote('');
+  }
+
+  function submitSettle() {
+    if (!settleTarget) return;
+    run(async () => {
+      const note = settleNote.trim();
+      if (!note) throw new InputValidationError(words.settleRefundNoteRequired);
+      await settleSharedRefund(settleTarget.id, note);
+      setSettleTarget(null);
+      if (role) await loadForRole(role);
+      return words.refundSettled;
+    });
+  }
+
   function saveOfferCommission() {
     if (!commissionEdit) return;
     run(async () => {
@@ -673,6 +693,7 @@ export function ReservationPortal({
       // Solo el turista paga; el backend rechaza pagos de reservas ajenas.
       onPay={role === 'traveler' ? pay : undefined}
       onRefund={role === 'admin' ? openRefund : undefined}
+      onSettleRefund={role === 'admin' ? openSettle : undefined}
       onShare={role === 'traveler' ? shareVoucher : undefined}
       disabled={busy}
     />
@@ -1054,6 +1075,16 @@ export function ReservationPortal({
                         <ActionButton title={words.refundDiscard} onPress={() => setRefundTarget(null)} disabled={busy} secondary />
                       </View>
                     ) : null}
+                    {settleTarget ? (
+                      <View style={styles.quote}>
+                        <Text style={styles.sectionTitle}>{words.settleRefundTitle}</Text>
+                        <Text style={styles.helper}>{brlFromCents(settleTarget.amount_cents)} · {brlFromCents(settleTarget.refund_cents)} {words.refundedSoFar} · {settleTarget.id}</Text>
+                        <Text style={styles.helper}>{words.settleRefundHelp}</Text>
+                        <Field label={words.settleRefundNote} value={settleNote} onChange={setSettleNote} maxLength={MAX_REFUND_REASON_LENGTH} />
+                        <ActionButton title={words.settleRefund} onPress={submitSettle} disabled={busy} />
+                        <ActionButton title={words.refundDiscard} onPress={() => setSettleTarget(null)} disabled={busy} secondary />
+                      </View>
+                    ) : null}
                     {reservationList('admin_review', visibleReservations)}
                   </View>
                   {paymentReviews.length ? (
@@ -1183,6 +1214,7 @@ function ReservationList({
   onCancel,
   onPay,
   onRefund,
+  onSettleRefund,
   onShare,
   disabled,
 }: {
@@ -1192,6 +1224,7 @@ function ReservationList({
   onCancel: (id: string) => void;
   onPay?: (id: string) => void;
   onRefund?: (reservation: SharedReservation) => void;
+  onSettleRefund?: (reservation: SharedReservation) => void;
   onShare?: (reservation: SharedReservation) => void;
   disabled: boolean;
 }) {
@@ -1218,6 +1251,9 @@ function ReservationList({
           )}
           {reservation.refund_cents > 0 ? (
             <Text style={styles.helper}>{brlFromCents(reservation.refund_cents)} {words.refundedSoFar}</Text>
+          ) : null}
+          {reservation.refund_settled_at ? (
+            <Text style={styles.helper}>{words.refundSettledLabel} · {formatTime(reservation.refund_settled_at)}</Text>
           ) : null}
           {awaitingPayment && reservation.hold_expires_at ? (
             <Text style={styles.helper}>
@@ -1249,6 +1285,12 @@ function ReservationList({
           {onRefund && refundAllowance(reservation).maxCents > 0 ? (
             <Pressable onPress={() => onRefund(reservation)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${words.refund} ${reservation.id}`}>
               <Text style={styles.link}>{words.refund}</Text>
+            </Pressable>
+          ) : null}
+          {onSettleRefund && reservation.status === 'cancelled' && reservation.payment_status === 'approved'
+            && !reservation.refund_settled_at && reservation.refund_cents < reservation.amount_cents ? (
+            <Pressable onPress={() => onSettleRefund(reservation)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${words.settleRefund} ${reservation.id}`}>
+              <Text style={styles.link}>{words.settleRefund}</Text>
             </Pressable>
           ) : null}
           {awaitingPayment || reservation.status === 'confirmed' ? (

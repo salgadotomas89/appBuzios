@@ -148,6 +148,11 @@ with checks(name, ok) as (
           or (not has_function_privilege('authenticated', 'public.connectical_simulated_payments_allowed()', 'EXECUTE')
               and not has_function_privilege('anon', 'public.connectical_simulated_payments_allowed()', 'EXECUTE')
               and has_function_privilege('anon', 'public.connectical_payment_mode()', 'EXECUTE')))),
+    -- 202612050001: si ya está aplicada, cerrar un reembolso es un RPC de sesión autenticada (comprueba admin dentro).
+    ('refund settlement (if applied) is only for authenticated sessions',
+      (select to_regprocedure('public.connectical_admin_settle_refund(uuid,text)') is null
+          or (has_function_privilege('authenticated', 'public.connectical_admin_settle_refund(uuid,text)', 'EXECUTE')
+              and not has_function_privilege('anon', 'public.connectical_admin_settle_refund(uuid,text)', 'EXECUTE')))),
     ('no scheduler assumed: system sweeps exist but are private',
       (select count(*) = 2 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.proname in ('connectical_system_expire_holds', 'connectical_system_run_hold_sweep')))

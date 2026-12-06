@@ -53,6 +53,8 @@ create function auth.uid() returns uuid language sql stable as $$
 $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to anon, authenticated;
+-- Códigos de verificación por correo de InsForge; connectical_delete_my_account borra los de la cuenta.
+create table auth.email_otps (id uuid primary key default gen_random_uuid(), email text not null, created_at timestamptz not null default now());
 SQL
 docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres < "$PWD/supabase/harness/insforge_storage.sql" >/dev/null
 
@@ -1560,6 +1562,126 @@ paused=$(docker exec "$container" psql -qAt -U postgres -d postgres -c "set role
 docker exec "$container" psql -q -U postgres -d postgres -c "update public.connectical_providers set active = true where id = '$lab_provider';"
 [ "$paused" = '0' ] || { echo "Paused provider profile still public" >&2; exit 1; }
 echo "PASS provider profiles: owner-only edits, validated languages, public only for active providers with visible offers"
+
+# RC hardening (202612050001). Usuarios, proveedor y ofertas propios para no depender del estado anterior.
+rc_sql() { docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "$1" | tail -1; }
+# Código de error SQL de una llamada que debe fallar (vacío si no falló).
+rc_err() { as_user "$1" "$2" 2>&1 >/dev/null | sed -n 's/.*ERROR: *\([a-z_]*\).*/\1/p' | head -1; }
+rc_traveler='e1000000-0000-4000-8000-000000000001'
+rc_owner='e1000000-0000-4000-8000-000000000002'
+rc_refund_user='e1000000-0000-4000-8000-000000000003'
+rc_sim_user='e1000000-0000-4000-8000-000000000004'
+rc_pending_user='e1000000-0000-4000-8000-000000000005'
+rc_provider='e4000000-0000-4000-8000-000000000001'
+rc_tour='e5000000-0000-4000-8000-000000000001'
+rc_room='e5000000-0000-4000-8000-000000000002'
+rc_sql "insert into auth.users (id, email) values ('$rc_traveler', 'rc1@example.com'), ('$rc_owner', 'rc2@example.com'), ('$rc_refund_user', 'rc3@example.com'), ('$rc_sim_user', 'rc4@example.com'), ('$rc_pending_user', 'rc5@example.com');" >/dev/null
+for rc_user in "$rc_traveler" "$rc_owner" "$rc_refund_user" "$rc_sim_user" "$rc_pending_user"; do
+  as_user "$rc_user" "select public.connectical_ensure_profile();" >/dev/null
+done
+rc_today=$(as_user "$rc_traveler" "select public.connectical_today();")
+docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres >/dev/null <<SQL
+update public.connectical_profiles set role = 'provider' where user_id = '$rc_owner';
+insert into public.connectical_providers (id, owner_user_id, name, country_code, commission_rate_bps)
+  values ('$rc_provider', '$rc_owner', 'RC lab', 'BR', 1000);
+insert into public.connectical_offers (id, provider_id, category, title, base_price_cents, price_mode, published) values
+  ('$rc_tour', '$rc_provider', 'actividades', 'RC tour', 10000, 'person', true),
+  ('$rc_room', '$rc_provider', 'pousadas', 'RC room', 10001, 'night', true);
+insert into public.connectical_inventory (offer_id, service_date, total_units)
+  select '$rc_tour', date '$rc_today' + d, 5 from generate_series(0, 12) d;
+SQL
+rc_book() { # usuario, días desde hoy, approved|pending|hold
+  rc_q=$(as_user "$1" "select (public.connectical_create_quote('$rc_tour', date '$rc_today' + $2, 1, 1, 600)).id;")
+  rc_h=$(as_user "$1" "select (public.connectical_create_reservation_hold('$rc_q', gen_random_uuid())).id;")
+  if [ "$3" != 'hold' ]; then as_user "$1" "select public.connectical_simulate_payment('$rc_h', '$3', 'pix', 'LAB-RC');" >/dev/null; fi
+  printf '%s' "$rc_h"
+}
+
+# 1. Cancelación con el servicio empezado o el check-in hecho: solo la administración.
+rc_started=$(rc_book "$rc_traveler" 0 approved)
+[ "$(rc_err "$rc_traveler" "select public.connectical_cancel_reservation('$rc_started', 'late');")" = 'reservation_already_started' ] || { echo "Traveler cancelled a reservation whose service already started" >&2; exit 1; }
+[ "$(rc_err "$rc_owner" "select public.connectical_cancel_reservation('$rc_started', 'late');")" = 'reservation_already_started' ] || { echo "Provider cancelled a reservation whose service already started" >&2; exit 1; }
+rc_checked=$(rc_book "$rc_traveler" 5 approved)
+rc_sql "update public.connectical_reservations set checked_in_at = now(), checked_in_by = '$rc_owner' where id = '$rc_checked';" >/dev/null
+[ "$(rc_err "$rc_traveler" "select public.connectical_cancel_reservation('$rc_checked', 'late');")" = 'reservation_already_started' ] || { echo "Traveler cancelled a checked-in reservation" >&2; exit 1; }
+[ "$(rc_sql "select status from public.connectical_reservations where id in ('$rc_started', '$rc_checked') group by status;")" = 'confirmed' ] || { echo "A refused cancellation changed the reservation" >&2; exit 1; }
+[ "$(as_user "$admin_user" "select (public.connectical_cancel_reservation('$rc_started', 'admin decision')).status;")" = 'cancelled' ] || { echo "Admin could not cancel a started reservation" >&2; exit 1; }
+rc_future=$(rc_book "$rc_traveler" 6 approved)
+[ "$(as_user "$rc_traveler" "select (public.connectical_cancel_reservation('$rc_future', 'change of plans')).status;")" = 'cancelled' ] || { echo "Traveler could not cancel a future reservation" >&2; exit 1; }
+echo "PASS travelers and providers cannot cancel after the service starts or after check-in; admins can"
+
+# 2. Promoción noche a noche: solo las noches cubiertas, redondeo único sobre el total, la primera como referencia.
+rc_promo=$(as_user "$rc_owner" "select (public.connectical_provider_save_promotion(null, '$rc_room', 2500, date '$rc_today' + 20, date '$rc_today' + 21, 'Fim de semana', true)).id;")
+rc_promo2=$(as_user "$rc_owner" "select (public.connectical_provider_save_promotion(null, '$rc_room', 1000, date '$rc_today' + 22, date '$rc_today' + 23, 'Semana', true)).id;")
+rc_quote_row() { as_user "$rc_traveler" "select q.list_subtotal_cents || '|' || q.discount_cents || '|' || q.subtotal_cents || '|' || (q.traveler_total_cents = q.subtotal_cents + q.service_fee_cents) || '|' || coalesce((q.promotion_id = '$rc_promo')::text, 'none') || '|' || q.quote_version from public.connectical_create_quote('$rc_room', date '$rc_today' + $1, 1, $2, 600) q;"; }
+# Entra el último día sin promoción: 3 noches, solo la tercera con 25 %.
+[ "$(rc_quote_row 18 3)" = '30003|2500|27503|true|true|connectical-brl-v2-promo' ] || { echo "Stay entering a promotion: $(rc_quote_row 18 3)" >&2; exit 1; }
+# Sale después del fin de la primera: noches 20 y 21 al 25 % (2 x 2500,25 = 5000,5 -> 5001), 22 y 23 al 10 %.
+[ "$(rc_quote_row 20 4)" = '40004|7001|33003|true|true|connectical-brl-v2-promo' ] || { echo "Stay straddling two promotions: $(rc_quote_row 20 4)" >&2; exit 1; }
+# Solo la noche 21 al 25 % y las 22-23 al 10 %; la noche 24 sin descuento.
+[ "$(rc_quote_row 21 4)" = '40004|4500|35504|true|true|connectical-brl-v2-promo' ] || { echo "Stay straddling the promotion end: $(rc_quote_row 21 4)" >&2; exit 1; }
+# Cruza el fin de la segunda promoción: solo la noche 23 al 10 % (referencia: la segunda, no la primera).
+[ "$(rc_quote_row 23 2)" = '20002|1000|19002|true|false|connectical-brl-v2-promo' ] || { echo "Stay straddling the second promotion end: $(rc_quote_row 23 2)" >&2; exit 1; }
+[ "$(rc_quote_row 24 2)" = '20002|0|20002|true|none|connectical-brl-v1' ] || { echo "Stay after the promotions was discounted: $(rc_quote_row 24 2)" >&2; exit 1; }
+[ -n "$rc_promo2" ] || { echo "Second promotion not saved" >&2; exit 1; }
+echo "PASS multi-night promotions discount only the nights they cover, rounded once on the total"
+
+# 3a. Reembolso cerrado por la administración: desbloquea la eliminación; nadie más puede cerrarlo.
+rc_q=$(as_user "$rc_refund_user" "select (public.connectical_create_quote('$rc_tour', date '$rc_today' + 8, 1, 1, 600)).id;")
+rc_paid=$(as_user "$rc_refund_user" "select r.id || '|' || r.amount_cents from public.connectical_create_reservation_hold('$rc_q', gen_random_uuid()) r;")
+rc_paid_id=${rc_paid%%|*}
+[ "$(rc_sql "select (public.connectical_system_ingest_payment_event('lab', 'evt-rc-refund', '$rc_paid_id', 'payment_approved', ${rc_paid#*|}, 'BRL', 'pix', 'GW-RC')).outcome;")" = 'applied_confirmed' ] || { echo "Gateway payment not applied" >&2; exit 1; }
+[ "$(rc_err "$admin_user" "select public.connectical_admin_settle_refund('$rc_paid_id', 'Sem reembolso');")" = 'refund_settle_not_allowed' ] || { echo "A confirmed reservation was settled" >&2; exit 1; }
+as_user "$rc_refund_user" "select public.connectical_cancel_reservation('$rc_paid_id', 'Desisti');" >/dev/null
+[ "$(rc_err "$rc_refund_user" "select public.connectical_delete_my_account('ELIMINAR');")" = 'account_has_pending_refunds' ] || { echo "Deletion allowed with an unrefunded paid cancellation" >&2; exit 1; }
+as_user "$admin_user" "select public.connectical_admin_record_refund('$rc_paid_id', 1000, 'Reembolso parcial pela política', gen_random_uuid());" >/dev/null
+[ "$(rc_err "$rc_refund_user" "select public.connectical_delete_my_account('ELIMINAR');")" = 'account_has_pending_refunds' ] || { echo "Deletion allowed after a partial refund that was not settled" >&2; exit 1; }
+for rc_user in "$rc_refund_user" "$rc_owner"; do
+  [ "$(rc_err "$rc_user" "select public.connectical_admin_settle_refund('$rc_paid_id', 'Encerrado');")" = 'permission_denied' ] || { echo "A non-admin settled a refund" >&2; exit 1; }
+done
+[ "$(rc_err "$admin_user" "select public.connectical_admin_settle_refund('$rc_paid_id', '   ');")" = 'invalid_refund_input' ] || { echo "Settlement without a note accepted" >&2; exit 1; }
+rc_settled=$(as_user "$admin_user" "select refund_settled_at from public.connectical_admin_settle_refund('$rc_paid_id', 'Política: 1 dia antes, 10%');")
+[ -n "$rc_settled" ] || { echo "Refund not settled" >&2; exit 1; }
+[ "$(as_user "$admin_user" "select refund_settled_at from public.connectical_admin_settle_refund('$rc_paid_id', 'Outra nota');")" = "$rc_settled" ] || { echo "Repeated settlement changed the record" >&2; exit 1; }
+[ "$(rc_sql "select (select count(*) from public.connectical_admin_audit_log where action = 'refund_settled' and target_id = '$rc_paid_id') || '|' || (select count(*) from public.connectical_reservation_events where reservation_id = '$rc_paid_id' and event_type = 'refund_settled');")" = '1|1' ] || { echo "Settlement not audited exactly once" >&2; exit 1; }
+[ "$(as_user "$rc_refund_user" "select refund_settled_at is not null from public.connectical_list_reservations() where id = '$rc_paid_id';")" = 't' ] || { echo "Traveler cannot see the settlement" >&2; exit 1; }
+# 3d. Una columna uuid generada no rompe el bucle de la lápida (se recalcula sola) y la comprobación final pasa.
+rc_sql "create table public.rc_lab_generated (owner uuid, owner_copy uuid generated always as (owner) stored); insert into public.rc_lab_generated (owner) values ('$rc_refund_user');" >/dev/null
+[ "$(as_user "$rc_refund_user" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "Deletion still blocked after the refund was settled" >&2; exit 1; }
+[ "$(rc_sql "select (select count(*) from auth.users where id = '$rc_refund_user') || '|' || (select count(*) from public.rc_lab_generated where owner = owner_copy and owner <> '$rc_refund_user') || '|' || (select (traveler_user_id <> '$rc_refund_user') from public.connectical_reservations where id = '$rc_paid_id');")" = '0|1|true' ] || { echo "Deleted account left references behind" >&2; exit 1; }
+rc_sql "drop table public.rc_lab_generated;" >/dev/null
+# Un pago simulado cancelado sin reembolso no es dinero por devolver.
+rc_sim=$(rc_book "$rc_sim_user" 9 approved)
+as_user "$rc_sim_user" "select public.connectical_cancel_reservation('$rc_sim', 'Desisti');" >/dev/null
+[ "$(as_user "$rc_sim_user" "select public.connectical_delete_my_account('DELETE');")" = 't' ] || { echo "A simulated payment blocked the deletion as a pending refund" >&2; exit 1; }
+echo "PASS settle_refund is admin-only, idempotent and audited, unblocks deletion; simulated payments and generated uuid columns do not block it"
+
+# 3b. Un pago pendiente de los últimos 7 días bloquea la eliminación aunque la reserva ya no esté activa.
+rc_pending=$(rc_book "$rc_pending_user" 10 pending)
+as_user "$rc_pending_user" "select public.connectical_cancel_reservation('$rc_pending', 'Desisti');" >/dev/null
+[ "$(rc_err "$rc_pending_user" "select public.connectical_delete_my_account('ELIMINAR');")" = 'account_has_pending_payments' ] || { echo "Deletion allowed with a recent pending payment" >&2; exit 1; }
+[ "$(rc_err "$rc_owner" "select public.connectical_delete_my_account('ELIMINAR');")" = 'provider_has_active_reservations' ] || { echo "Provider deletion not refused with active reservations" >&2; exit 1; }
+rc_sql "update public.connectical_reservations set updated_at = now() - interval '8 days' where id = '$rc_pending';" >/dev/null
+[ "$(as_user "$rc_pending_user" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "An old pending payment still blocks the deletion" >&2; exit 1; }
+echo "PASS a pending payment from the last 7 days blocks account deletion"
+
+# 4. Sin modo de pago (producción sin pasarela) no se retiene cupo.
+rc_q=$(as_user "$rc_traveler" "select (public.connectical_create_quote('$rc_tour', date '$rc_today' + 11, 1, 1, 600)).id;")
+rc_sql "update public.connectical_settings set value = '\"production\"' where key = 'environment';" >/dev/null
+[ "$(as_user "$rc_traveler" "select public.connectical_payment_mode();")" = 'unavailable' ] || { echo "Payment mode not unavailable" >&2; exit 1; }
+[ "$(rc_err "$rc_traveler" "select public.connectical_create_reservation_hold('$rc_q', gen_random_uuid());")" = 'simulated_payments_disabled' ] || { echo "Hold accepted without a payment path" >&2; exit 1; }
+[ "$(rc_sql "select held_units from public.connectical_inventory where offer_id = '$rc_tour' and service_date = date '$rc_today' + 11;")" = '0' ] || { echo "Refused hold kept inventory" >&2; exit 1; }
+rc_sql "update public.connectical_settings set value = '\"lab\"' where key = 'environment';" >/dev/null
+[ "$(as_user "$rc_traveler" "select (public.connectical_create_reservation_hold('$rc_q', gen_random_uuid())).status;")" = 'held' ] || { echo "Hold refused in the lab" >&2; exit 1; }
+echo "PASS reservation holds are refused when the server has no payment mode"
+
+# 3c. El proveedor cierra su cuenta cuando la administración atiende sus reservas (bloqueos en el orden nuevo).
+for rc_id in $(rc_sql "select string_agg(id::text, ' ') from public.connectical_reservations where provider_id = '$rc_provider' and status in ('held', 'pending_payment', 'confirmed');"); do
+  as_user "$admin_user" "select public.connectical_cancel_reservation('$rc_id', 'Fechamento do negócio');" >/dev/null
+done
+[ "$(as_user "$rc_owner" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "Provider deletion failed" >&2; exit 1; }
+[ "$(rc_sql "select (not p.active) || '|' || (select count(*) from public.connectical_offers where provider_id = p.id and published) from public.connectical_providers p where p.id = '$rc_provider';")" = 'true|0' ] || { echo "Deleted provider left the business open" >&2; exit 1; }
+echo "PASS a provider deletes the account once admins handle its reservations: business closed, offers unpublished"
 
 # Anonymous catalog: visitors without a session read published, visible offers and their inventory.
 anon_read() { docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "set role anon; $1" 2>&1 | tail -1; }
