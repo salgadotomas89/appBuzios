@@ -322,7 +322,13 @@ final class BuziosFlowUITests: XCTestCase {
     let id = BuziosFlowUITests.reservationId
     try XCTSkipIf(id.isEmpty, "sin reserva de test04")
     tap("Reembolsar \(id)")
+    see("Registrar reembolso simulado")
     shot("admin-reembolso-formulario")
+    // El importe viene con el máximo reembolsable; el motivo es obligatorio y lo verán turista y proveedor.
+    type("Motivo", "Cancelacion de prueba UI")
+    tap("Registrar reembolso")
+    see("Reembolso registrado.", 30)
+    shot("admin-reembolso-registrado")
   }
 
   func test07TravelerDeletesAccount() throws {

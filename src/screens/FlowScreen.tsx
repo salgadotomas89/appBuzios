@@ -675,6 +675,10 @@ export function FlowScreen() {
       <ScrollView
         // Sin esto, con el teclado abierto el primer toque solo lo cierra: «Iniciar sesión» había que pulsarlo dos veces.
         keyboardShouldPersistTaps="handled"
+        // iOS no deja sitio al teclado por sí solo (Android usa adjustResize): sin esto los botones bajo el teclado
+        // quedan inalcanzables, como «Eliminar definitivamente» en la prueba de interfaz.
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
         contentContainerStyle={[
           styles.content,
           {

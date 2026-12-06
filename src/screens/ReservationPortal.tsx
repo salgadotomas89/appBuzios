@@ -679,7 +679,7 @@ export function ReservationPortal({
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <View style={styles.topbar}>
         <View>
           <Text style={styles.kicker}>{words.kicker}</Text>

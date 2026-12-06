@@ -15,7 +15,16 @@ out="$lab/uitest-results"
 build=true
 if [ "${1:-}" = "--no-build" ]; then build=false; shift; fi
 
-[ -f "$lab/app-lab.env" ] || { echo "Falta $lab/app-lab.env (URL y clave anónima del laboratorio)" >&2; exit 1; }
+[ -f "$lab/lab.env" ] || { echo "Falta $lab/lab.env: sh scripts/lab/insforge-lab.sh up" >&2; exit 1; }
+# Cada `insforge-lab.sh up` genera una clave anónima nueva: app-lab.env se rehace desde lab.env y, si cambió, el
+# bundle se compila sin la caché de Metro (react-native-dotenv no invalida la caché al cambiar el .env).
+fresh=$(awk -F= '$1=="LAB_URL"{sub(/^[^=]*=/,""); print "INSFORGE_URL=" $0} $1=="LAB_ANON_KEY"{sub(/^[^=]*=/,""); print "INSFORGE_ANON_KEY=" $0}' "$lab/lab.env")
+reset_cache=
+if [ ! -f "$lab/app-lab.env" ] || [ "$fresh" != "$(cat "$lab/app-lab.env")" ]; then
+  (umask 077; printf '%s\n' "$fresh" > "$lab/app-lab.env")
+  reset_cache=--reset-cache
+  if ! $build; then echo "La clave del laboratorio cambió: hace falta compilar (sin --no-build)" >&2; exit 1; fi
+fi
 [ -f "$lab/ui-fixtures.json" ] || { echo "Falta $lab/ui-fixtures.json: node --no-warnings scripts/lab/seed-ui.mjs" >&2; exit 1; }
 if [ -e "$HOME/Proyecto/lab-e32/PAUSA-COMPILACIONES" ]; then echo "Pausa de compilaciones activa: no se compila" >&2; exit 3; fi
 free=$(df -g / | awk 'NR==2 {print $4}')
@@ -23,7 +32,7 @@ if [ "$free" -lt 10 ]; then echo "Solo ${free} GB libres (<10): no se compila" >
 
 cd "$repo/ios"
 if $build; then
-  BUZIOS_ENV_FILE="$lab/app-lab.env" nice -n 10 xcodebuild -workspace OfertasApp.xcworkspace -scheme OfertasApp \
+  BUZIOS_ENV_FILE="$lab/app-lab.env" EXTRA_PACKAGER_ARGS="$reset_cache" nice -n 10 xcodebuild -workspace OfertasApp.xcworkspace -scheme OfertasApp \
     -configuration Release -destination "id=$device" -derivedDataPath "$lab/ios-derived" -jobs 4 build-for-testing \
     > "$out/build.log" 2>&1 || { grep -E "error:" "$out/build.log" | head -20 >&2; exit 1; }
 fi
