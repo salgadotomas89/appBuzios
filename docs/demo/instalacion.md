@@ -92,18 +92,39 @@ la empresa (nunca con la de laboratorio).
 ## 5. Guion de 5 minutos para un empresario
 
 Antes: teléfono cargado, modo no molestar, brillo alto, app abierta en **Início** y en el idioma del cliente (botón
-PT/ES arriba a la derecha). Decir al empezar: «Todo lo que ves es de ejemplo: datos ficticios y pago simulado».
+PT/ES arriba a la derecha). Si ya se hicieron pruebas, tocar **«Reiniciar demo»** (arriba a la izquierda) y confirmar:
+borra pedidos, altas y ajustes del simulador. Decir al empezar: «Todo lo que ves es de ejemplo: datos ficticios y pago
+simulado».
 
 1. **(0:00–0:30) Barra superior.** Señalar el aviso DEMO y cambiar PT ↔ ES delante del cliente: el turista ve la app
    en su idioma.
 2. **(0:30–1:30) Início → Explorar.** Mostrar categorías (pousadas, barcos, noche, gastronomía, tiendas), filtrar y
-   abrir una oferta con promoción: precio habitual acreditado y cupos reales, sin escasez inventada.
-3. **(1:30–2:30) Comprar.** Reservar o comprar (Click & Collect), elegir Pix o tarjeta y confirmar el pago simulado;
-   enseñar el desglose: lo que paga el turista, comisión y lo que recibe el negocio.
-4. **(2:30–3:15) Pedidos.** Abrir el comprobante con QR (código BZ-XXXX): es lo que el negocio escanea en la puerta.
-5. **(3:15–4:00) Stories.** Publicaciones y stories de negocios con su oferta enlazada: cómo una story termina en
-   venta atribuida.
-6. **(4:00–5:00) Negócio.** Panel del establecimiento: ventas atribuidas, estadísticas demostrativas, promociones y
-   planes (precios aún en hipótesis). Cerrar con la pregunta: «¿Qué oferta publicarías la primera semana?».
+   abrir una oferta con promoción. Si tiene precio habitual acreditado, aparece tachado; «tarifa promocional» solo
+   sale cuando el precio mostrado lleva descuento. Si la promoción tiene condición (reserva anticipada, temporada que
+   empieza otro día, 2×1 a partir de 2 unidades), se ve la condición junto al precio normal: al elegir otra fecha o
+   cantidad, el precio baja delante del cliente. Los cupos son reales, sin escasez inventada. Opción segura:
+   «Passeio de escuna: 12 praias» (Escuna Demo Sol) con 2 personas para enseñar el 2×1.
+3. **(1:30–2:30) Comprar.** Reservar o comprar (Click & Collect), elegir Pix o tarjeta (en 3x/6x se ven las cuotas y
+   el total) y confirmar el pago simulado. El desglose del turista muestra subtotal, servicio Búzios Flow,
+   participación en el procesamiento y total: **no muestra la comisión del negocio** (eso se enseña en el paso 6).
+   Tras confirmar, «Ver meus pedidos» lleva a la pestaña Pedidos.
+4. **(2:30–3:15) Pedidos.** Abrir el comprobante con QR y el código `BZ-XXXX-XXXX`. En la demo el negocio **no
+   escanea**: valida escribiendo el código (paso 6).
+5. **(3:15–4:00) Stories.** Publicaciones y stories de negocios con su oferta enlazada; reservar desde una story deja
+   el pedido atribuido a esa publicación. Las marcadas como Instagram/TikTok son un ejemplo y no abren nada (en la
+   versión final abrirán la publicación oficial).
+6. **(4:00–5:00) Negócio.** En «Estabelecimento demo» elegir el negocio de la compra (por defecto, Escuna Demo Sol).
+   En **Painel** aparece el pedido con lo que recibe el negocio y la tarjeta «Validar código ou QR»: escribir el
+   código del paso 4 (vale una vez; el segundo intento avisa de que ya se usó). La **comisión** y el reparto completo
+   están en **Flow Finanças** (simulador con valores de referencia, no tarifas definitivas). Después, estadísticas
+   demostrativas y planes (precios aún en hipótesis). Cerrar con la pregunta: «¿Qué oferta publicarías la primera
+   semana?».
 
-Si algo falla durante la demo, cerrar y reabrir la app: todo vive en memoria y vuelve al estado inicial.
+**Sesión y fecha.** Todo vive en memoria: los pedidos se mantienen al cambiar de pestaña, bloquear el teléfono o dejar
+la app en segundo plano, y solo se borran con «Reiniciar demo» (con confirmación) o cerrando la app del todo. Si la
+app vuelve a primer plano en otro día de Búzios (UTC−3; p. ej. pasada la medianoche), «hoy», el calendario y las
+promociones avanzan solos **sin borrar pedidos**. En Android, el botón atrás retrocede dentro de la pantalla
+(revisión → detalle, paso anterior del alta, pestaña interna de Negócio) y, desde otra pestaña, vuelve a Início.
+
+Si algo falla durante la demo, tocar «Reiniciar demo»; si la app no responde, cerrarla y reabrirla: vuelve al estado
+inicial.
