@@ -42,21 +42,26 @@ export function Chip({
   selected,
   onPress,
   accessibilityLabel,
+  onDark,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
+  /** Sobre un fondo oscuro el chip seleccionado se invierte (claro) para que no se confunda con el fondo. */
+  onDark?: boolean;
 }) {
+  const selectedStyle = onDark ? ui.chipSelectedOnDark : ui.chipSelected;
+  const selectedText = onDark ? ui.chipTextSelectedOnDark : ui.chipTextSelected;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }) => [ui.chip, selected && ui.chipSelected, pressed && ui.pressed]}
+      style={({ pressed }) => [ui.chip, onDark && ui.chipOnDark, selected && selectedStyle, pressed && ui.pressed]}
     >
-      <Text style={[ui.chipText, selected && ui.chipTextSelected]}>{label}</Text>
+      <Text style={[ui.chipText, onDark && ui.chipTextOnDark, selected && selectedText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -157,6 +162,10 @@ export const ui = StyleSheet.create({
   chipSelected: { backgroundColor: colors.dark, borderColor: colors.dark },
   chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   chipTextSelected: { color: colors.onDark },
+  chipOnDark: { backgroundColor: 'transparent', borderColor: colors.sand },
+  chipSelectedOnDark: { backgroundColor: colors.sand, borderColor: colors.sand },
+  chipTextOnDark: { color: colors.onDark },
+  chipTextSelectedOnDark: { color: colors.dark, fontWeight: '800' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: {
     minHeight: TOUCH,

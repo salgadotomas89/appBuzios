@@ -9,7 +9,7 @@ import { CategoryPicker, ROOT_ICONS, groupCategories, type CategorySelection } f
 import { copyFor } from './copy';
 import { useOfferDetail } from './OfferDetailScreen';
 import { fromPrice, isAvailable, useTouristStore } from './pricing';
-import { Chip, DemoRibbon, IconButton, OfferCard, SecondaryButton } from './ui';
+import { Chip, DemoRibbon, IconButton, OfferCard, SecondaryButton, ui } from './ui';
 
 type CommonFilter = 'promo' | 'available' | 'topRated' | 'priceAsc';
 const COMMON_FILTERS: CommonFilter[] = ['promo', 'available', 'topRated', 'priceAsc'];
@@ -108,7 +108,7 @@ export function ExploreScreen({ language = 'pt', initialRoot, initialCategoryId,
         <IconButton icon="compass" label={copy.categoriesTitle} onPress={() => setPickerOpen(true)} />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <ScrollView horizontal style={ui.hScroller} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label={copy.allCategories} active={!selection.root} onPress={() => setSelection({})} />
         {groups.map(g => (
           <Chip
@@ -121,7 +121,7 @@ export function ExploreScreen({ language = 'pt', initialRoot, initialCategoryId,
         ))}
       </ScrollView>
       {subcategories.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView horizontal style={ui.hScroller} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {subcategories.map(c => (
             <Chip
               key={c.id}
@@ -135,14 +135,14 @@ export function ExploreScreen({ language = 'pt', initialRoot, initialCategoryId,
       ) : null}
 
       <Text style={styles.filterTitle}>{copy.filters}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <ScrollView horizontal style={ui.hScroller} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {COMMON_FILTERS.map(f => (
           <Chip key={f} label={copy.commonFilters[f]} active={active.has(f)} onPress={() => toggleCommon(f)} />
         ))}
       </ScrollView>
       {currentCategory?.filters.length ? (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <ScrollView horizontal style={ui.hScroller} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {currentCategory.filters.map(f => (
               <Chip key={f.pt} label={f[language]} active={visualFilters.has(f.pt)} onPress={() => toggleVisual(f.pt)} />
             ))}

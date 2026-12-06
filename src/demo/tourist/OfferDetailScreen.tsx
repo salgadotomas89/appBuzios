@@ -24,7 +24,7 @@ import {
   useTouristStore,
 } from './pricing';
 import { errorMessage, ReceiptCard } from './Receipt';
-import { Badge, Chip, DemoRibbon, IconButton, palette, PrimaryButton, RatingTag, SecondaryButton, Stepper, ToneArt } from './ui';
+import { Badge, Chip, DemoRibbon, IconButton, palette, PrimaryButton, RatingTag, SecondaryButton, Stepper, ToneArt, ui } from './ui';
 import type { DemoQuote } from '../storeContract';
 
 export type OfferDetailProps = {
@@ -354,7 +354,7 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
         ) : (
           <>
             <Text style={styles.sectionTitle}>{copy.date}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dates}>
+            <ScrollView horizontal style={ui.hScroller} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dates}>
               {dates.map(d => {
                 const free = offer.freeUnitsByDate?.[d] ?? 0;
                 const p = dateParts(d, language);

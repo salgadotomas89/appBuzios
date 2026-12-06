@@ -344,3 +344,43 @@ final class BuziosFlowUITests: XCTestCase {
     see("Correo o contraseña incorrectos.", 20)
   }
 }
+
+/// Recorrido visual de la variante «Búzios Flow DEMO» (com.buziosflow.demo, instalada aparte con
+/// scripts/demo/build-ios.sh sim). Solo navega y guarda capturas en la carpeta indicada por
+/// TEST_RUNNER_DEMO_SHOTS; no comprueba datos (eso lo hacen las pruebas Jest de src/demo).
+final class DemoTourUITests: XCTestCase {
+  func testDemoTour() throws {
+    let env = ProcessInfo.processInfo.environment
+    let dir = try XCTUnwrap(env["DEMO_SHOTS"], "falta TEST_RUNNER_DEMO_SHOTS")
+    let app = XCUIApplication(bundleIdentifier: "com.buziosflow.demo")
+    app.terminate()
+    app.launch()
+    var index = 1
+    func shot(_ name: String) {
+      sleep(2)
+      let path = "\(dir)/\(String(format: "%02d", index))-\(name).png"
+      try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: path))
+      index += 1
+    }
+    func tab(_ id: String) {
+      let button = app.descendants(matching: .any)["demo-tab-\(id)"]
+      XCTAssertTrue(button.waitForExistence(timeout: 15), "pestaña \(id)")
+      button.tap()
+    }
+    XCTAssertTrue(app.descendants(matching: .any)["demo-banner"].waitForExistence(timeout: 30))
+    shot("inicio")
+    app.swipeUp()
+    shot("inicio-2")
+    app.swipeUp()
+    shot("inicio-3")
+    tab("explore"); shot("explorar")
+    tab("stories"); shot("stories")
+    app.swipeUp(); shot("stories-2")
+    tab("orders"); shot("pedidos")
+    tab("business"); shot("negocio")
+    app.swipeUp(); shot("negocio-2")
+    tab("home")
+    app.descendants(matching: .any)["demo-language-es"].tap()
+    shot("inicio-es")
+  }
+}

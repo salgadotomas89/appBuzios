@@ -25,7 +25,7 @@ import { ExploreScreen } from './ExploreScreen';
 import { useOfferDetail } from './OfferDetailScreen';
 import { fromPrice, initials, shortDate, useTouristStore } from './pricing';
 import { StoriesFeedScreen } from './StoriesFeedScreen';
-import { Chip, DemoRibbon, OfferCard, SectionHeader, palette } from './ui';
+import { Chip, DemoRibbon, OfferCard, SectionHeader, palette, ui } from './ui';
 
 export type TouristHomeScreenProps = {
   language?: DemoLanguage;
@@ -206,6 +206,8 @@ export function TouristHomeScreen({
 
         <ScrollView
           horizontal
+
+          style={ui.hScroller}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chips}
         >
@@ -228,6 +230,7 @@ export function TouristHomeScreen({
         {data.stories.length ? (
           <FlatList
             horizontal
+            style={ui.hScroller}
             data={data.stories}
             keyExtractor={p => p.id}
             renderItem={renderStory}
@@ -241,6 +244,7 @@ export function TouristHomeScreen({
         </View>
         <FlatList
           horizontal
+          style={ui.hScroller}
           data={data.flowOffers}
           keyExtractor={o => o.id}
           renderItem={renderCompact}
@@ -312,6 +316,7 @@ export function TouristHomeScreen({
             </View>
             <FlatList
               horizontal
+              style={ui.hScroller}
               data={data.shops}
               keyExtractor={o => o.id}
               renderItem={renderCompact}

@@ -286,7 +286,7 @@ export const OfferCard = memo(function OfferCardView({
     .filter(Boolean)
     .join(', ');
 
-  const artHeight = layout === 'row' ? '100%' : layout === 'compact' ? 112 : 150;
+  const artHeight = layout === 'row' ? 112 : layout === 'compact' ? 112 : 150;
   return (
     <Pressable
       onPress={() => onOpen(offer.id)}
@@ -327,6 +327,8 @@ export const OfferCard = memo(function OfferCardView({
 });
 
 export const ui = StyleSheet.create({
+  // Listas horizontales dentro de un ScrollView vertical: sin esto quedaban con alto 0 en el dispositivo.
+  hScroller: { flexGrow: 0, flexShrink: 0 },
   flex: { flex: 1 },
   art: { overflow: 'hidden' },
   pressed: { opacity: 0.8 },
@@ -371,7 +373,7 @@ export const ui = StyleSheet.create({
   card: { overflow: 'hidden', borderRadius: 14, backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   cardCompact: { width: 200 },
   cardRow: { flexDirection: 'row', padding: 10, gap: 12 },
-  rowArt: { width: 104, minHeight: 112 },
+  rowArt: { width: 104, height: 112 },
   cardBadges: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   cardBody: { flex: 1, padding: 12 },
   cardEst: { fontSize: 11, fontWeight: '700', color: colors.sea },

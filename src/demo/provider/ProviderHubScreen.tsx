@@ -1,6 +1,6 @@
 // Centro del empresario y del CEO en la DEMO comercial de Búzios Flow. Navegación interna por estado (sin librería
 // de navegación): selector de perfil (Empresário | CEO), de establecimiento demo, de idioma y pestañas.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import { useDemoBackHandler } from '../backHandling';
@@ -35,6 +35,16 @@ export function ProviderHubScreen({ language: languageProp }: { language?: DemoL
   const [chosenPlan, setChosenPlan] = useState<DemoPlanId | null>(null);
   const t = providerCopy[language];
   const currentId = store.currentEstablishmentId();
+  // El establecimiento activo puede estar lejos en la lista horizontal: se desplaza hasta él al cambiar.
+  const establishmentScroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const chipOffsets = useRef<Record<string, number>>({});
+  const [scrolledTo, setScrolledTo] = useState<string | null>(null);
+  function revealCurrent() {
+    const x = chipOffsets.current[currentId];
+    if (x === undefined || scrolledTo === currentId) return;
+    establishmentScroller.current?.scrollTo({ x: Math.max(0, x - 16), animated: false });
+    setScrolledTo(currentId);
+  }
 
   // Atrás de Android: desde una pestaña interna vuelve a la primera (Painel o Visão CEO) antes de salir de Negócio.
   useDemoBackHandler(() => {
@@ -55,8 +65,8 @@ export function ProviderHubScreen({ language: languageProp }: { language?: DemoL
           <Badge tone="accent" text={t.demoBadge} />
           {controlled ? null : (
             <View style={styles.langs} accessibilityLabel={t.language}>
-              <Chip label="PT" accessibilityLabel="Português" selected={language === 'pt'} onPress={() => setLanguage('pt')} />
-              <Chip label="ES" accessibilityLabel="Español" selected={language === 'es'} onPress={() => setLanguage('es')} />
+              <Chip onDark label="PT" accessibilityLabel="Português" selected={language === 'pt'} onPress={() => setLanguage('pt')} />
+              <Chip onDark label="ES" accessibilityLabel="Español" selected={language === 'es'} onPress={() => setLanguage('es')} />
             </View>
           )}
         </View>
@@ -66,15 +76,37 @@ export function ProviderHubScreen({ language: languageProp }: { language?: DemoL
         <Text style={styles.subtitle}>{t.hubSubtitle}</Text>
         <Text style={styles.headerLabel}>{t.roleLabel}</Text>
         <View style={ui.row}>
-          <Chip label={t.roles.proveedor} selected={role === 'proveedor'} onPress={() => switchRole('proveedor')} />
-          <Chip label={t.roles.ceo} selected={role === 'ceo'} onPress={() => switchRole('ceo')} />
+          <Chip onDark label={t.roles.proveedor} selected={role === 'proveedor'} onPress={() => switchRole('proveedor')} />
+          <Chip onDark label={t.roles.ceo} selected={role === 'ceo'} onPress={() => switchRole('ceo')} />
         </View>
         {role === 'proveedor' ? (
           <>
             <Text style={styles.headerLabel}>{t.establishment}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+            <ScrollView
+              ref={establishmentScroller}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.hScroll}
+              onContentSizeChange={revealCurrent}
+            >
               {store.establishments().map(item => (
-                <Chip key={item.id} label={item.name} selected={item.id === currentId} onPress={() => store.setCurrentEstablishment(item.id)} />
+                <View
+                  key={item.id}
+                  onLayout={event => {
+                    chipOffsets.current[item.id] = event.nativeEvent.layout.x;
+                    if (item.id === currentId) revealCurrent();
+                  }}
+                >
+                  <Chip
+                    onDark
+                    label={item.name}
+                    selected={item.id === currentId}
+                    onPress={() => {
+                      setScrolledTo(item.id);
+                      store.setCurrentEstablishment(item.id);
+                    }}
+                  />
+                </View>
               ))}
             </ScrollView>
           </>
