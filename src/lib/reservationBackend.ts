@@ -1,4 +1,4 @@
-import { addDays } from '../utils/portalInput';
+import { addDays, buziosIsoDate } from '../utils/portalInput';
 import type { PortalCategory } from '../i18n/portalCopy';
 
 // Modelo en memoria de las reglas de supabase/migrations para pruebas sin base de datos.
@@ -96,6 +96,8 @@ export type ReservationRecord = {
   updatedAt: string;
   paymentStatus?: PaymentOutcomeStatus;
   gatewayReference?: string;
+  // Check-in hecho por el proveedor (connectical_reservations.checked_in_at).
+  checkedInAt?: string;
   refundCents: number;
   audit: Array<{ id: string; at: string; event: string }>;
 };
@@ -135,7 +137,11 @@ export type ReservationBackend = {
     reservationId: string,
     action: { status: PaymentOutcomeStatus; gatewayReference?: string },
   ) => ReservationRecord;
-  cancelReservation: (reservationId: string, reason: { reason: string }) => ReservationRecord;
+  // `today` es la fecha de Búzios (por defecto buziosIsoDate()), como connectical_today().
+  cancelReservation: (
+    reservationId: string,
+    args: { reason: string; actorRole: UserRole; today?: string },
+  ) => ReservationRecord;
   processRefund: (reservationId: string, refund: { amountCents: number }) => ReservationRecord;
   updateProviderCommission: (providerId: string, rateBps: number, effectiveFrom: string) => ProviderRecord;
   listReservationsForProvider: (providerId: string) => ReservationRecord[];
@@ -356,10 +362,16 @@ export function createReservationBackend(): ReservationBackend {
       return reservation;
     },
 
-    cancelReservation(reservationId, { reason }) {
+    // Como connectical_cancel_reservation (202612050001): con el servicio empezado (fecha de Búzios >= fecha del
+    // servicio) o el check-in hecho, solo la administración cancela una reserva confirmada.
+    cancelReservation(reservationId, { reason, actorRole, today = buziosIsoDate() }) {
       const reservation = reservations.get(reservationId);
       if (!reservation) {
         throw new Error(`Reservation ${reservationId} not found`);
+      }
+      if (reservation.status === 'confirmed' && actorRole !== 'admin'
+        && (today >= reservation.date || reservation.checkedInAt)) {
+        throw new Error('reservation_already_started');
       }
       const now = nowIso();
       if (reservation.status === 'held' || reservation.status === 'pending_payment') {

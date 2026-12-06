@@ -4,6 +4,7 @@ import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
 import { AuthFlowError } from '../src/auth/authErrors';
 import { ReservationPortal } from '../src/screens/ReservationPortal';
 import { minutesUntil } from '../src/components/PortalControls';
+import { buziosIsoDate } from '../src/utils/portalInput';
 import * as service from '../src/lib/reservationService';
 import type { SharedOffer, SharedReservation } from '../src/lib/reservationService';
 
@@ -371,6 +372,28 @@ it('cancels a reservation with the role-specific reason', async () => {
   await press(root, 'Cancelar');
   expect(mocked.cancelSharedReservation).toHaveBeenCalledWith('r1', 'traveler_request');
   expect(hasText(root, 'Reserva cancelada.')).toBe(true);
+});
+
+it('offers Cancelar for a started or checked-in confirmed reservation only to admins', async () => {
+  const startedToday = reservation({ id: 'r-started', service_date: buziosIsoDate() });
+  const checkedIn = reservation({ id: 'r-checked', checked_in_at: '2099-01-09T12:00:00Z' });
+  const future = reservation({ id: 'r-future' });
+  const held = reservation({ id: 'r-held', status: 'held', service_date: buziosIsoDate(), payment_status: null });
+  const cancelOffered = (root: ReactTestInstance, id: string) =>
+    root.findAll(node => node.props.accessibilityLabel === `Cancelar ${id}`).length > 0;
+  mocked.listSharedReservations.mockResolvedValue([startedToday, checkedIn, future, held]);
+
+  mocked.getSharedRole.mockResolvedValue('traveler');
+  const travelerRoot = await render();
+  expect(cancelOffered(travelerRoot, 'r-started')).toBe(false);
+  expect(cancelOffered(travelerRoot, 'r-checked')).toBe(false);
+  expect(cancelOffered(travelerRoot, 'r-future')).toBe(true);
+  expect(cancelOffered(travelerRoot, 'r-held')).toBe(true);
+
+  mocked.getSharedRole.mockResolvedValue('admin');
+  const adminRoot = await render();
+  expect(cancelOffered(adminRoot, 'r-started')).toBe(true);
+  expect(cancelOffered(adminRoot, 'r-checked')).toBe(true);
 });
 
 it('discards a quote that resolves after the traveler changed the inputs', async () => {
@@ -863,7 +886,7 @@ it('lets a provider validate a voucher once and explains each refusal', async ()
 });
 
 it('shows the traveler a day-by-day agenda with today, tomorrow and each night of a stay', async () => {
-  const { buziosIsoDate, addDays } = jest.requireActual('../src/utils/portalInput');
+  const { addDays } = jest.requireActual('../src/utils/portalInput');
   const today = buziosIsoDate();
   mocked.getSharedRole.mockResolvedValue('traveler');
   mocked.listSharedReservations.mockResolvedValue([

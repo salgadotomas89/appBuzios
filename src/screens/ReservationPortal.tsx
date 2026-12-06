@@ -85,6 +85,7 @@ import {
   type ParseResult,
 } from '../utils/portalInput';
 import {
+  cancellationAllowed,
   findInconsistencies,
   newIdempotencyKey,
   refundAllowance,
@@ -695,6 +696,8 @@ export function ReservationPortal({
       onRefund={role === 'admin' ? openRefund : undefined}
       onSettleRefund={role === 'admin' ? openSettle : undefined}
       onShare={role === 'traveler' ? shareVoucher : undefined}
+      isAdmin={role === 'admin'}
+      today={buziosIsoDate()}
       disabled={busy}
     />
   );
@@ -1216,6 +1219,8 @@ function ReservationList({
   onRefund,
   onSettleRefund,
   onShare,
+  isAdmin,
+  today,
   disabled,
 }: {
   reservations: SharedReservation[];
@@ -1226,6 +1231,9 @@ function ReservationList({
   onRefund?: (reservation: SharedReservation) => void;
   onSettleRefund?: (reservation: SharedReservation) => void;
   onShare?: (reservation: SharedReservation) => void;
+  isAdmin: boolean;
+  // Fecha de Búzios (buziosIsoDate) con la que se decide si el servicio ya empezó.
+  today: string;
   disabled: boolean;
 }) {
   if (!reservations.length) return <Text style={styles.helper}>{words.noReservations}</Text>;
@@ -1293,7 +1301,7 @@ function ReservationList({
               <Text style={styles.link}>{words.settleRefund}</Text>
             </Pressable>
           ) : null}
-          {awaitingPayment || reservation.status === 'confirmed' ? (
+          {cancellationAllowed(reservation, { isAdmin, today }) ? (
             <Pressable onPress={() => onCancel(reservation.id)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${words.cancel} ${reservation.id}`}>
               <Text style={styles.link}>{words.cancel}</Text>
             </Pressable>

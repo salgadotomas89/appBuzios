@@ -1,4 +1,5 @@
 import {
+  cancellationAllowed,
   findInconsistencies,
   newIdempotencyKey,
   refundAllowance,
@@ -76,6 +77,23 @@ describe('refundAllowance', () => {
     expect(refundAllowance({ ...base, status: 'cancelled', payment_status: 'rejected' }).maxCents).toBe(0);
     expect(refundAllowance({ ...base, status: 'pending_payment', payment_status: 'pending' }).maxCents).toBe(0);
     expect(refundAllowance({ ...base, status: 'held', payment_status: null }).maxCents).toBe(0);
+  });
+});
+
+describe('cancellationAllowed', () => {
+  const today = '2026-12-10';
+  const opts = { isAdmin: false, today };
+  it('mirrors connectical_cancel_reservation: started or checked-in confirmed reservations are admin-only', () => {
+    expect(cancellationAllowed({ status: 'confirmed', service_date: '2026-12-11' }, opts)).toBe(true);
+    expect(cancellationAllowed({ status: 'confirmed', service_date: today }, opts)).toBe(false);
+    expect(cancellationAllowed({ status: 'confirmed', service_date: '2026-12-09' }, opts)).toBe(false);
+    expect(cancellationAllowed({ status: 'confirmed', service_date: '2026-12-11', checked_in_at: '2026-12-10T10:00:00Z' }, opts))
+      .toBe(false);
+    expect(cancellationAllowed({ status: 'confirmed', service_date: today, checked_in_at: '2026-12-10T10:00:00Z' },
+      { isAdmin: true, today })).toBe(true);
+    expect(cancellationAllowed({ status: 'held', service_date: today }, opts)).toBe(true);
+    expect(cancellationAllowed({ status: 'pending_payment', service_date: '2026-12-09' }, opts)).toBe(true);
+    expect(cancellationAllowed({ status: 'cancelled', service_date: '2026-12-11' }, { isAdmin: true, today })).toBe(false);
   });
 });
 

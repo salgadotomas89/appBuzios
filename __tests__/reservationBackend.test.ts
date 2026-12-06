@@ -181,7 +181,7 @@ describe('reservation backend', () => {
 
     // Solo se reembolsa lo cobrado: el pago se aprueba antes de cancelar.
     backend.simulatePayment(reservation!.id, { status: 'approved', gatewayReference: 'mp-refund' });
-    const cancelled = backend.cancelReservation(reservation!.id, { reason: 'traveler_request' });
+    const cancelled = backend.cancelReservation(reservation!.id, { reason: 'traveler_request', actorRole: 'traveler', today: '2026-12-01' });
     expect(cancelled.status).toBe('cancelled');
 
     const refunded = backend.processRefund(reservation!.id, { amountCents: cancelled.amountCents });
@@ -268,9 +268,40 @@ describe('reservation backend', () => {
     const confirmed = book();
     backend.simulatePayment(confirmed.id, { status: 'approved' });
     expect(counters()).toBe('0/1');
-    backend.cancelReservation(confirmed.id, { reason: 'traveler_request' });
-    backend.cancelReservation(confirmed.id, { reason: 'traveler_request' });
+    backend.cancelReservation(confirmed.id, { reason: 'traveler_request', actorRole: 'traveler', today: '2026-12-01' });
+    backend.cancelReservation(confirmed.id, { reason: 'traveler_request', actorRole: 'traveler', today: '2026-12-01' });
     expect(counters()).toBe('0/0');
+  });
+
+  test('only admins cancel a confirmed reservation once the service started or after check-in', () => {
+    const { backend, offer, travelerA } = setup();
+    backend.publishInventory({ offerId: offer.id, date: '2026-12-10', totalUnits: 3 });
+    const confirmed = () => {
+      const quote = backend.createQuote({
+        travelerId: travelerA.id, offerId: offer.id, date: '2026-12-10', quantity: 1, nights: 1, serviceFeeRate: 600,
+      });
+      const reservation = backend.reserveOffer({ quoteId: quote.id, travelerId: travelerA.id, quantity: 1, date: '2026-12-10' })!;
+      backend.simulatePayment(reservation.id, { status: 'approved' });
+      return reservation;
+    };
+
+    const started = confirmed();
+    for (const actorRole of ['traveler', 'provider'] as const) {
+      expect(() => backend.cancelReservation(started.id, { reason: 'late', actorRole, today: '2026-12-10' }))
+        .toThrow('reservation_already_started');
+    }
+    expect(started.status).toBe('confirmed');
+    expect(backend.cancelReservation(started.id, { reason: 'admin', actorRole: 'admin', today: '2026-12-11' }).status)
+      .toBe('cancelled');
+
+    const checkedIn = confirmed();
+    checkedIn.checkedInAt = '2026-12-09T12:00:00Z';
+    expect(() => backend.cancelReservation(checkedIn.id, { reason: 'late', actorRole: 'traveler', today: '2026-12-09' }))
+      .toThrow('reservation_already_started');
+
+    const future = confirmed();
+    expect(backend.cancelReservation(future.id, { reason: 'plans', actorRole: 'traveler', today: '2026-12-09' }).status)
+      .toBe('cancelled');
   });
 
   test('refunds never exceed what was charged and need an approved payment', () => {
@@ -286,7 +317,7 @@ describe('reservation backend', () => {
     expect(backend.processRefund(reservation.id, { amountCents: 600 }).refundCents).toBe(600);
     expect(() => backend.processRefund(reservation.id, { amountCents: reservation.amountCents - 600 }))
       .toThrow('refund_requires_cancellation');
-    backend.cancelReservation(reservation.id, { reason: 'traveler_request' });
+    backend.cancelReservation(reservation.id, { reason: 'traveler_request', actorRole: 'traveler', today: '2026-12-01' });
     expect(() => backend.processRefund(reservation.id, { amountCents: reservation.amountCents })).toThrow('refund_exceeds_paid');
     expect(backend.processRefund(reservation.id, { amountCents: reservation.amountCents - 600 }).status).toBe('refunded');
   });

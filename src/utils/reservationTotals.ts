@@ -106,6 +106,18 @@ export function refundAllowance(
   return { maxCents: 0, fullRequiresCancellation: false };
 }
 
+// Refleja connectical_cancel_reservation (202612050001): una reserva confirmada ya no la cancela el turista ni el
+// proveedor desde el día del servicio en Búzios (`today`, ver buziosIsoDate) o tras el check-in; la administración
+// sí. Una retención o un pago pendiente siempre se pueden cancelar. El servidor sigue siendo la autoridad.
+export function cancellationAllowed(
+  reservation: Pick<SharedReservation, 'status' | 'service_date'> & { checked_in_at?: string | null },
+  { isAdmin, today }: { isAdmin: boolean; today: string },
+): boolean {
+  if (reservation.status === 'held' || reservation.status === 'pending_payment') return true;
+  if (reservation.status !== 'confirmed') return false;
+  return isAdmin || (today < reservation.service_date && !reservation.checked_in_at);
+}
+
 // Clave de idempotencia para RPC que la exigen como uuid. No es un secreto: solo evita
 // duplicar una solicitud al reintentarla, así que basta con aleatoriedad no criptográfica
 // cuando el entorno no expone crypto.getRandomValues.

@@ -36,8 +36,10 @@ export function promotionOn(promotions: OfferPromotion[] | undefined, date: stri
   return promotions?.find(item => date >= item.startsOn && date <= item.endsOn) ?? null;
 }
 
-// Precio por unidad con la promoción de esa fecha, redondeado al centavo como create_quote. La cotización
-// del servidor sigue siendo la que manda (redondea sobre el total).
+// Precio por unidad y noche con la promoción vigente en esa fecha (la primera noche de la estancia), redondeado al
+// centavo. Es solo lo que se muestra al elegir la fecha: create_quote aplica la promoción noche a noche y redondea
+// una vez sobre el descuento total, así que en estancias largas o que cruzan promociones puede diferir. La cotización
+// del servidor es la que manda.
 export function withPromotionOn(offer: Offer, date: string): Offer {
   if (offer.listPrice === undefined || !offer.promotions?.length) return offer;
   const promotion = promotionOn(offer.promotions, date);
