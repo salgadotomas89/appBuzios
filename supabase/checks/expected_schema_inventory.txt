@@ -243,7 +243,7 @@ function connectical_admin_list_reservation_events(p_reservation_id uuid, p_limi
 function connectical_admin_list_users(p_role text) definer=true md5=669fa50cceac71d19f1703d5df8959f2
 function connectical_admin_moderate_post(p_post_id uuid, p_status text, p_note text) definer=true md5=66a5b425d3d0444c8e822db59c48d495
 function connectical_admin_record_refund(p_reservation_id uuid, p_amount_cents integer, p_reason text, p_idempotency_key uuid) definer=true md5=0628cdf8b4814772192137addd95e2a7
-function connectical_admin_review_provider_application(p_application_id uuid, p_decision text, p_note text, p_commission_rate_bps integer) definer=true md5=da1b6be863deeb1a2c10df61c2baa5ca
+function connectical_admin_review_provider_application(p_application_id uuid, p_decision text, p_note text, p_commission_rate_bps integer) definer=true md5=fc5164eef76b2c7b0da73acfb364b702
 function connectical_admin_save_campaign(p_campaign_id uuid, p_title text, p_body text, p_category text, p_starts_on date, p_ends_on date, p_status text) definer=true md5=96e7491a31aaede9bd09029d812eb129
 function connectical_admin_set_media_moderation(p_media_id uuid, p_status text, p_note text) definer=true md5=67a839fb205ae39bf26c410e77450117
 function connectical_admin_set_offer_commission(p_offer_id uuid, p_rate_bps integer) definer=true md5=70640d2647cc6e547c829dfb1fb5e7c8
@@ -258,10 +258,10 @@ function connectical_audit_change() definer=true md5=042fbc0ce4217cbfb2934064ca3
 function connectical_can_manage_offer(p_offer_id uuid) definer=true md5=855e389e2440928be4b81e37b61c1f2c
 function connectical_can_read_reservation(p_reservation_id uuid) definer=true md5=9226af62acbcf28ff72a7b050fdc03a1
 function connectical_cancel_reservation(p_reservation_id uuid, p_reason text) definer=true md5=0a3da9cc0c35001aaa307b1b88933a11
-function connectical_create_quote(p_offer_id uuid, p_service_date date, p_quantity integer, p_nights integer, p_service_fee_rate_bps integer) definer=true md5=3ae9b8c8629bfcc52c749b57ec2ad507
+function connectical_create_quote(p_offer_id uuid, p_service_date date, p_quantity integer, p_nights integer, p_service_fee_rate_bps integer) definer=true md5=b6b1e561b80d3598369d3c7299ad2dd2
 function connectical_create_reservation_hold(p_quote_id uuid, p_idempotency_key uuid) definer=true md5=0559a052002e47a511da157a3e313a42
 function connectical_create_traveler_profile() definer=true md5=d8927481496d525f27b53f93bb5dd77a
-function connectical_delete_my_account(p_confirmation text) definer=true md5=d0b8402602a6c2842ed25d8223e26483
+function connectical_delete_my_account(p_confirmation text) definer=true md5=d7fcb9a44656cd8e043456bb206f1f0c
 function connectical_ensure_profile() definer=true md5=44c1de4ebceaa54a451da63af38ee75b
 function connectical_expire_holds() definer=true md5=6d0d6f87ec295badee5e054a74373773
 function connectical_expire_offer_holds(p_offer_id uuid) definer=true md5=4ead1325995c9522ecf4122e06d0d972
@@ -276,7 +276,7 @@ function connectical_lock_offer(p_offer_id uuid) definer=false md5=a69a57dfde1a2
 function connectical_my_incidents() definer=true md5=5e28095c5066d0fd14bf196e27b1e362
 function connectical_my_provider_application() definer=true md5=0c87776cbf5d2d8c38b9959d40cd0e11
 function connectical_new_voucher_code() definer=false md5=da1d7a580cbeac6f71c86374c2c0e428
-function connectical_offer_media_moderation_guard() definer=false md5=aa017723992b74204304a985cda4ba3f
+function connectical_offer_media_moderation_guard() definer=false md5=13c2fee9803f282595d180140dde7740
 function connectical_offer_media_new_pending() definer=false md5=ba91b426225edc5164e7b71eda020c37
 function connectical_offer_moderation_guard() definer=true md5=fd5f09ed8bbf7a992ff482d9f6dca2db
 function connectical_owns_offer(p_offer_id uuid) definer=true md5=72f2e5f8bdfd05dc5432098cbd1520af

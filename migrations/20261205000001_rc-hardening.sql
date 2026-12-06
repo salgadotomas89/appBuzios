@@ -6,7 +6,8 @@
 --   1. connectical_cancel_reservation: una reserva confirmada ya no la cancela el turista ni el proveedor una vez
 --      empezado el servicio (fecha de Búzios >= service_date) o hecho el check-in. La administración sí puede.
 --   2. connectical_create_quote: la promoción se aplica noche a noche (la vigente cada día), no la del día de entrada a
---      toda la estancia. Se redondea una sola vez sobre el descuento total, como antes.
+--      toda la estancia. Se redondea una sola vez sobre el descuento total, como antes. Como mucho una promoción por
+--      noche aunque haya solapes (la de inicio más reciente). quote_version 'connectical-brl-v3-promo-nightly'.
 --   3. connectical_delete_my_account:
 --      a. un reembolso parcial o nulo decidido por la administración ya no bloquea para siempre: la administración lo
 --         da por cerrado (connectical_admin_settle_refund, columna refund_settled_at). Las reservas con pago simulado
@@ -14,7 +15,13 @@
 --      b. un pago pendiente o que requiere acción en los últimos 7 días bloquea (la pasarela aún puede aprobarlo);
 --      c. orden de bloqueos igual que al reservar (ofertas antes que filas), y el proveedor FOR NO KEY UPDATE, que no
 --         choca con el bloqueo de clave foránea de una inserción: evita el interbloqueo con una reserva simultánea;
---      d. el bucle dinámico salta columnas generadas y comprueba al final que ninguna columna uuid conserva el id.
+--      d. el bucle dinámico salta columnas generadas y comprueba al final que ninguna columna uuid conserva el id;
+--      e. tras bloquear auth.users vuelve a leer el proveedor: si cambió desde la primera lectura (alguien lo creó
+--         entretanto), aborta con 'account_state_changed' (40001, se puede reintentar);
+--      f. connectical_admin_review_provider_application toma el mismo bloqueo consultivo de cuenta que la eliminación,
+--         así que una aprobación y una eliminación de la misma persona se ejecutan una tras otra;
+--      g. el guardián de moderación de fotos deja que la eliminación pase moderated_by de quien fue administrador a su
+--         lápida (antes fallaba con permission_denied).
 --   4. connectical_create_reservation_hold: sin modo de pago (connectical_payment_mode() = 'unavailable', es decir,
 --      producción sin pasarela) no se retiene cupo. El laboratorio y las pruebas marcan environment = 'lab' y
 --      encienden el interruptor, así que siguen reservando.
@@ -77,10 +84,13 @@ grant execute on function public.connectical_cancel_reservation(uuid, text) to a
 -- 2. Promoción noche a noche ---------------------------------------------------------------------------------
 
 -- Igual que en 202611160006, salvo el descuento: suma, para cada noche d en [service_date, service_date + nights),
--- el porcentaje de la promoción vigente ese día (sin solapes por oferta, hay como mucho una) y redondea una vez el
--- total. promotion_id guarda la promoción de la primera noche con descuento (la que la app muestra al elegir la
+-- el porcentaje de la promoción vigente ese día y redondea una vez el total. save_promotion impide los solapes, pero
+-- si los hubiera (SQL del operador, datos antiguos) cada noche toma una sola: la de inicio más reciente, como el
+-- antiguo «order by starts_on desc limit 1» (y el id para desempatar). promotion_id guarda la promoción de la primera noche con descuento (la que la app muestra al elegir la
 -- fecha); si la estancia cruza dos promociones, la segunda no queda referenciada, pero el importe sí la incluye.
--- Una oferta que no es por noche tiene una sola noche: el resultado es el mismo que antes.
+-- Una oferta que no es por noche tiene una sola noche: el resultado es el mismo que antes. Con descuento, la versión
+-- de cotización pasa a 'connectical-brl-v3-promo-nightly' para distinguir en el historial las cotizaciones noche a
+-- noche de las 'connectical-brl-v2-promo' (promoción del día de entrada a toda la estancia).
 create or replace function public.connectical_create_quote(
   p_offer_id uuid,
   p_service_date date,
@@ -140,12 +150,14 @@ begin
   v_night_list := v_offer.base_price_cents::numeric * p_quantity::numeric;
   v_list := v_night_list * p_nights::numeric;
   -- Nuevo: descuento por noche (la división entre 10000 es exacta en numeric; se redondea solo el total).
-  select coalesce(sum(v_night_list * p.percent_off_bps::numeric / 10000), 0),
-         (array_agg(p.id order by n.night))[1]
+  select coalesce(sum(v_night_list * d.percent_off_bps::numeric / 10000), 0),
+         (array_agg(d.id order by d.night))[1]
     into v_discount, v_promotion_id
-    from generate_series(0, p_nights - 1) as n(night)
-    join public.connectical_offer_promotions p
-      on p.offer_id = v_offer.id and p.active and p_service_date + n.night between p.starts_on and p.ends_on;
+    from (select distinct on (n.night) n.night, p.id, p.percent_off_bps
+            from generate_series(0, p_nights - 1) as n(night)
+            join public.connectical_offer_promotions p
+              on p.offer_id = v_offer.id and p.active and p_service_date + n.night between p.starts_on and p.ends_on
+           order by n.night, p.starts_on desc, p.id) d;
   v_discount := round(v_discount);
   v_subtotal := v_list - v_discount;
   v_fee := round(v_subtotal * p_service_fee_rate_bps::numeric / 10000);
@@ -166,7 +178,7 @@ begin
     v_subtotal::integer, p_service_fee_rate_bps, v_fee::integer, (v_subtotal + v_fee)::integer,
     v_rate,
     v_commission::integer,
-    case when v_promotion_id is null then 'connectical-brl-v1' else 'connectical-brl-v2-promo' end,
+    case when v_promotion_id is null then 'connectical-brl-v1' else 'connectical-brl-v3-promo-nightly' end,
     v_list::integer, v_discount::integer, v_promotion_id, v_source
   ) returning * into v_quote;
   -- Quien cotiza es el turista: la comisión es un acuerdo entre proveedor y plataforma.
@@ -230,7 +242,7 @@ grant execute on function public.connectical_admin_settle_refund(uuid, text) to 
 
 -- 3. Eliminación de la cuenta -----------------------------------------------------------------------------------
 
--- Igual que en 202612040001, con los cambios 3a-3d marcados «Nuevo».
+-- Igual que en 202612040001, con los cambios 3a-3g marcados «Nuevo».
 create or replace function public.connectical_delete_my_account(p_confirmation text)
 returns boolean
 language plpgsql security definer
@@ -266,6 +278,12 @@ begin
   -- referencie (una reserva nueva, una incidencia): esas esperan y fallan al desaparecer el usuario.
   select email into v_email from auth.users where id = v_uid for update;
   if not found then raise exception 'authentication_required' using errcode = '28000'; end if;
+  -- Nuevo (3e): la primera lectura del proveedor no tenía bloqueo. Un proveedor creado entretanto (su inserción toma
+  -- FOR KEY SHARE sobre esta fila de auth.users, así que aquí ya está confirmado y visible) quedaría activo a nombre
+  -- de la lápida si se borrara la cuenta como si fuera solo de turista. Se aborta y la app puede reintentar.
+  if (select id from public.connectical_providers where owner_user_id = v_uid) is distinct from v_provider_id then
+    raise exception 'account_state_changed' using errcode = '40001';
+  end if;
   select role into v_role from public.connectical_profiles where user_id = v_uid for update;
   if v_role = 'admin' then raise exception 'admin_cannot_delete_account' using errcode = '42501'; end if;
   -- Nuevo: FOR NO KEY UPDATE no choca con el bloqueo de clave foránea (FOR KEY SHARE) de una inserción.
@@ -352,6 +370,9 @@ begin
     where actor_user_id = v_uid and details ? 'reason' and event_type = 'reservation_cancelled';
   delete from auth.email_otps where lower(email) = lower(v_email);
 
+  -- Nuevo (3g): el guardián de moderación de fotos admite que moderated_by pase de esta cuenta a la lápida.
+  perform set_config('connectical.account_deletion', v_uid::text, true);
+
   insert into auth.users (id, email, password, email_verified, profile, metadata)
   values (v_tombstone, 'deleted+' || v_tombstone::text || '@deleted.invalid', null, false, '{}'::jsonb, '{}'::jsonb);
 
@@ -391,6 +412,7 @@ begin
   update public.connectical_admin_audit_log set target_id = v_tombstone::text where target_id = v_uid::text;
 
   delete from auth.users where id = v_uid;
+  perform set_config('connectical.account_deletion', '', true);
 
   insert into public.connectical_admin_audit_log (actor_user_id, action, target_table, target_id, details)
   values (null, 'account_deleted', 'auth.users', v_tombstone::text,
@@ -401,6 +423,117 @@ $$;
 
 revoke all on function public.connectical_delete_my_account(text) from public, anon;
 grant execute on function public.connectical_delete_my_account(text) to authenticated;
+
+-- 3f. Aprobación de proveedor serializada con la eliminación ------------------------------------------------------
+
+-- Igual que en 202611150001, salvo el bloqueo consultivo de la cuenta solicitante (el mismo que toma
+-- connectical_delete_my_account antes de nada). Sin él, una aprobación simultánea podía crear el proveedor después
+-- de que la eliminación lo leyera (3e lo detecta y aborta) o interbloquearse con ella (perfil frente a auth.users).
+-- Con él, si la eliminación va primero, la solicitud ya está rechazada al seguir ('application_already_reviewed');
+-- si va primero la aprobación, la eliminación ve al proveedor y lo cierra.
+create or replace function public.connectical_admin_review_provider_application(
+  p_application_id uuid,
+  p_decision text,
+  p_note text,
+  p_commission_rate_bps integer default null
+)
+returns public.connectical_provider_applications
+language plpgsql security definer
+set search_path = public, auth
+as $$
+declare
+  v_application public.connectical_provider_applications;
+  v_provider_id uuid;
+  v_applicant uuid;
+begin
+  if auth.uid() is null then raise exception 'authentication_required' using errcode = '28000'; end if;
+  if not public.connectical_is_admin() then raise exception 'permission_denied' using errcode = '42501'; end if;
+  if p_decision not in ('approved', 'rejected') or char_length(coalesce(p_note, '')) > 500 then
+    raise exception 'invalid_review' using errcode = '22023';
+  end if;
+  if p_decision = 'rejected' and char_length(btrim(coalesce(p_note, ''))) = 0 then
+    raise exception 'review_note_required' using errcode = '22023';
+  end if;
+  if p_decision = 'approved' and (p_commission_rate_bps is null or p_commission_rate_bps not between 0 and 10000) then
+    raise exception 'invalid_commission_rate' using errcode = '22023';
+  end if;
+
+  -- Nuevo: bloqueo consultivo de la cuenta solicitante antes de bloquear filas, en el mismo orden que la eliminación.
+  select applicant_user_id into v_applicant from public.connectical_provider_applications
+    where id = p_application_id;
+  if not found then raise exception 'application_not_found' using errcode = 'P0002'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('connectical_delete_account:' || v_applicant::text, 0));
+
+  select * into v_application from public.connectical_provider_applications
+    where id = p_application_id for update;
+  if not found then raise exception 'application_not_found' using errcode = 'P0002'; end if;
+  if v_application.status <> 'pending' then raise exception 'application_already_reviewed' using errcode = 'P0001'; end if;
+
+  if p_decision = 'approved' then
+    -- Solo se convierte un perfil de turista; nunca se toca un administrador.
+    update public.connectical_profiles set role = 'provider'
+      where user_id = v_application.applicant_user_id and role = 'traveler';
+    if not found then raise exception 'application_not_allowed' using errcode = '42501'; end if;
+    insert into public.connectical_providers (owner_user_id, name, country_code, commission_rate_bps, active)
+      values (v_application.applicant_user_id, v_application.business_name, 'BR', p_commission_rate_bps, true)
+      returning id into v_provider_id;
+  end if;
+
+  update public.connectical_provider_applications
+    set status = p_decision, review_note = btrim(coalesce(p_note, '')), reviewed_by = auth.uid(),
+        reviewed_at = now(), provider_id = v_provider_id, updated_at = now()
+    where id = p_application_id
+    returning * into v_application;
+  return v_application;
+end;
+$$;
+
+revoke all on function public.connectical_admin_review_provider_application(uuid, text, text, integer) from public, anon;
+grant execute on function public.connectical_admin_review_provider_application(uuid, text, text, integer) to authenticated;
+
+-- 3g. Guardián de moderación de fotos durante la eliminación de la cuenta -----------------------------------------
+
+-- Igual que en 202611160005, salvo la excepción marcada. Quien fue administrador y moderó fotos conserva su uuid en
+-- offer_media.moderated_by; el bucle de la lápida lo cambia y, sin la excepción, el guardián lo rechazaba (la sesión
+-- ya no es de administración), así que la cuenta no podía eliminarse. La excepción exige a la vez: la marca local de
+-- la transacción que pone connectical_delete_my_account con el uuid de la cuenta, que ese uuid sea el de la sesión y
+-- el del moderador anterior, que solo cambie moderated_by y que el nuevo valor sea una lápida. Aunque alguien pusiera
+-- la marca a mano, solo podría pasar su propia moderación a una lápida.
+create or replace function public.connectical_offer_media_moderation_guard()
+returns trigger
+language plpgsql
+set search_path = public, auth
+as $$
+begin
+  if (new.storage_key, new.url, new.content_type, new.byte_size, new.width, new.height, new.alt_text, new.offer_id)
+     is distinct from (old.storage_key, old.url, old.content_type, old.byte_size, old.width, old.height, old.alt_text, old.offer_id) then
+    new.moderation_status := 'pending';
+    new.moderation_note := '';
+    new.moderated_by := null;
+    new.moderated_at := null;
+    return new;
+  end if;
+  -- Nuevo: la eliminación de la cuenta del moderador pasa moderated_by a su lápida.
+  if old.moderated_by is not null
+     and new.moderated_by is distinct from old.moderated_by
+     and nullif(current_setting('connectical.account_deletion', true), '') = old.moderated_by::text
+     and auth.uid() = old.moderated_by
+     and (new.moderation_status, new.moderation_note, new.moderated_at)
+         is not distinct from (old.moderation_status, old.moderation_note, old.moderated_at)
+     and exists (select 1 from auth.users u
+                 where u.id = new.moderated_by and u.email = 'deleted+' || u.id::text || '@deleted.invalid') then
+    return new;
+  end if;
+  -- Sin sesión (SQL del operador o procesos del sistema) se permite; con sesión, solo la administración.
+  if (new.moderation_status, new.moderation_note, new.moderated_by, new.moderated_at)
+     is distinct from (old.moderation_status, old.moderation_note, old.moderated_by, old.moderated_at)
+     and auth.uid() is not null and not public.connectical_is_admin() then
+    raise exception 'permission_denied' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.connectical_offer_media_moderation_guard() from public, anon, authenticated;
 
 -- 4. Retención sin modo de pago -----------------------------------------------------------------------------------
 

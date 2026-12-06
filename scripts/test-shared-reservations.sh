@@ -1615,16 +1615,28 @@ rc_promo=$(as_user "$rc_owner" "select (public.connectical_provider_save_promoti
 rc_promo2=$(as_user "$rc_owner" "select (public.connectical_provider_save_promotion(null, '$rc_room', 1000, date '$rc_today' + 22, date '$rc_today' + 23, 'Semana', true)).id;")
 rc_quote_row() { as_user "$rc_traveler" "select q.list_subtotal_cents || '|' || q.discount_cents || '|' || q.subtotal_cents || '|' || (q.traveler_total_cents = q.subtotal_cents + q.service_fee_cents) || '|' || coalesce((q.promotion_id = '$rc_promo')::text, 'none') || '|' || q.quote_version from public.connectical_create_quote('$rc_room', date '$rc_today' + $1, 1, $2, 600) q;"; }
 # Entra el último día sin promoción: 3 noches, solo la tercera con 25 %.
-[ "$(rc_quote_row 18 3)" = '30003|2500|27503|true|true|connectical-brl-v2-promo' ] || { echo "Stay entering a promotion: $(rc_quote_row 18 3)" >&2; exit 1; }
+[ "$(rc_quote_row 18 3)" = '30003|2500|27503|true|true|connectical-brl-v3-promo-nightly' ] || { echo "Stay entering a promotion: $(rc_quote_row 18 3)" >&2; exit 1; }
 # Sale después del fin de la primera: noches 20 y 21 al 25 % (2 x 2500,25 = 5000,5 -> 5001), 22 y 23 al 10 %.
-[ "$(rc_quote_row 20 4)" = '40004|7001|33003|true|true|connectical-brl-v2-promo' ] || { echo "Stay straddling two promotions: $(rc_quote_row 20 4)" >&2; exit 1; }
+[ "$(rc_quote_row 20 4)" = '40004|7001|33003|true|true|connectical-brl-v3-promo-nightly' ] || { echo "Stay straddling two promotions: $(rc_quote_row 20 4)" >&2; exit 1; }
 # Solo la noche 21 al 25 % y las 22-23 al 10 %; la noche 24 sin descuento.
-[ "$(rc_quote_row 21 4)" = '40004|4500|35504|true|true|connectical-brl-v2-promo' ] || { echo "Stay straddling the promotion end: $(rc_quote_row 21 4)" >&2; exit 1; }
+[ "$(rc_quote_row 21 4)" = '40004|4500|35504|true|true|connectical-brl-v3-promo-nightly' ] || { echo "Stay straddling the promotion end: $(rc_quote_row 21 4)" >&2; exit 1; }
 # Cruza el fin de la segunda promoción: solo la noche 23 al 10 % (referencia: la segunda, no la primera).
-[ "$(rc_quote_row 23 2)" = '20002|1000|19002|true|false|connectical-brl-v2-promo' ] || { echo "Stay straddling the second promotion end: $(rc_quote_row 23 2)" >&2; exit 1; }
+[ "$(rc_quote_row 23 2)" = '20002|1000|19002|true|false|connectical-brl-v3-promo-nightly' ] || { echo "Stay straddling the second promotion end: $(rc_quote_row 23 2)" >&2; exit 1; }
 [ "$(rc_quote_row 24 2)" = '20002|0|20002|true|none|connectical-brl-v1' ] || { echo "Stay after the promotions was discounted: $(rc_quote_row 24 2)" >&2; exit 1; }
 [ -n "$rc_promo2" ] || { echo "Second promotion not saved" >&2; exit 1; }
 echo "PASS multi-night promotions discount only the nights they cover, rounded once on the total"
+
+# Solapes insertados por SQL (save_promotion los rechaza): cada noche toma una sola promoción, la de inicio más reciente.
+# Noche 21: la de 50 % que empieza el 21 sustituye a la de 25 % (no se suman); 20 al 25 %, 22-23 al 10 %:
+# 2500,25 + 5000,5 + 2 x 1000,1 = 9500,95 -> 9501.
+rc_overlap=$(rc_sql "insert into public.connectical_offer_promotions (offer_id, percent_off_bps, starts_on, ends_on, label, active) values ('$rc_room', 5000, date '$rc_today' + 21, date '$rc_today' + 21, 'Solape', true) returning id;")
+[ "$(rc_quote_row 20 4)" = '40004|9501|30503|true|true|connectical-brl-v3-promo-nightly' ] || { echo "Overlapping promotions: $(rc_quote_row 20 4)" >&2; exit 1; }
+# Mismo inicio que la primera (empate): una sola por noche, desempate por id; nunca 25 % + 90 %.
+rc_tie=$(rc_sql "insert into public.connectical_offer_promotions (offer_id, percent_off_bps, starts_on, ends_on, label, active) values ('$rc_room', 9000, date '$rc_today' + 20, date '$rc_today' + 20, 'Empate', true) returning id;")
+rc_tie_discount=$(as_user "$rc_traveler" "select discount_cents from public.connectical_create_quote('$rc_room', date '$rc_today' + 20, 1, 1, 600);")
+case "$rc_tie_discount" in 2500|9001) ;; *) echo "Tied promotions stacked: $rc_tie_discount" >&2; exit 1 ;; esac
+rc_sql "delete from public.connectical_offer_promotions where id in ('$rc_overlap', '$rc_tie');" >/dev/null
+echo "PASS overlapping active promotions never stack: one per night, latest start wins; quote_version connectical-brl-v3-promo-nightly"
 
 # 3a. Reembolso cerrado por la administración: desbloquea la eliminación; nadie más puede cerrarlo.
 rc_q=$(as_user "$rc_refund_user" "select (public.connectical_create_quote('$rc_tour', date '$rc_today' + 8, 1, 1, 600)).id;")
@@ -1682,6 +1694,58 @@ done
 [ "$(as_user "$rc_owner" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "Provider deletion failed" >&2; exit 1; }
 [ "$(rc_sql "select (not p.active) || '|' || (select count(*) from public.connectical_offers where provider_id = p.id and published) from public.connectical_providers p where p.id = '$rc_provider';")" = 'true|0' ] || { echo "Deleted provider left the business open" >&2; exit 1; }
 echo "PASS a provider deletes the account once admins handle its reservations: business closed, offers unpublished"
+
+# 3e/3f. Proveedor aprobado antes de eliminar: la eliminación lo trata como proveedor y lo cierra entero.
+rc_applicant='e1000000-0000-4000-8000-000000000006'
+rc_racer='e1000000-0000-4000-8000-000000000007'
+rc_late_applicant='e1000000-0000-4000-8000-000000000008'
+rc_sql "insert into auth.users (id, email) values ('$rc_applicant', 'rc6@example.com'), ('$rc_racer', 'rc7@example.com'), ('$rc_late_applicant', 'rc8@example.com');" >/dev/null
+for rc_user in "$rc_applicant" "$rc_racer" "$rc_late_applicant"; do
+  as_user "$rc_user" "select public.connectical_ensure_profile();" >/dev/null
+done
+rc_apply="select public.connectical_submit_provider_application('Pousada RC', 'pousadas', 'Rita Costa', '+55 22 98888-0000', 'rita@example.com', 'Centro', '')"
+rc_app=$(as_user "$rc_applicant" "$rc_apply;")
+rc_new_provider=$(as_user "$admin_user" "select provider_id from public.connectical_admin_review_provider_application('$rc_app', 'approved', 'ok', 1000);")
+rc_sql "insert into public.connectical_offers (provider_id, category, title, base_price_cents, price_mode, published) values ('$rc_new_provider', 'pousadas', 'RC nova', 10000, 'night', true);" >/dev/null
+[ "$(as_user "$rc_applicant" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "Deletion of a freshly approved provider failed" >&2; exit 1; }
+[ "$(rc_sql "select (not p.active) || '|' || (p.owner_user_id <> '$rc_applicant') || '|' || (select count(*) from public.connectical_offers where provider_id = p.id and published) from public.connectical_providers p where p.id = '$rc_new_provider';")" = 'true|true|0' ] || { echo "Approved provider left active after deletion" >&2; exit 1; }
+# La solicitud pendiente queda rechazada al eliminar; aprobarla después no crea un proveedor de la lápida.
+rc_late_app=$(as_user "$rc_late_applicant" "$rc_apply;")
+[ "$(as_user "$rc_late_applicant" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "Deletion with a pending application failed" >&2; exit 1; }
+[ "$(rc_err "$admin_user" "select public.connectical_admin_review_provider_application('$rc_late_app', 'approved', 'ok', 1000);")" = 'application_already_reviewed' ] || { echo "Application of a deleted account approved" >&2; exit 1; }
+# Carrera real: otra transacción crea el proveedor después de la primera lectura y antes del bloqueo de auth.users
+# (su inserción retiene FOR KEY SHARE sobre la fila). Al confirmar, la eliminación lo ve al releer y aborta.
+docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "begin; insert into public.connectical_providers (owner_user_id, name, country_code, commission_rate_bps) values ('$rc_racer', 'RC carrera', 'BR', 1000); select 'rc-race', pg_sleep(3); commit;" >"$workdir/race.out" 2>&1 &
+rc_race_pid=$!
+rc_wait=0
+until [ "$(rc_sql "select count(*) from pg_stat_activity where state = 'active' and wait_event = 'PgSleep' and query like '%rc-race%' and pid <> pg_backend_pid();")" = '1' ]; do
+  rc_wait=$((rc_wait + 1)); [ "$rc_wait" -le 100 ] || { echo "Race session did not start" >&2; exit 1; }; sleep 0.05
+done
+rc_race_err=$(rc_err "$rc_racer" "select public.connectical_delete_my_account('ELIMINAR');")
+wait "$rc_race_pid" || { cat "$workdir/race.out" >&2; echo "Race session failed" >&2; exit 1; }
+[ "$rc_race_err" = 'account_state_changed' ] || { echo "Deletion did not notice the provider created meanwhile: $rc_race_err" >&2; exit 1; }
+[ "$(rc_sql "select (select count(*) from auth.users where id = '$rc_racer') || '|' || (select count(*) from public.connectical_providers where owner_user_id = '$rc_racer' and active);")" = '1|1' ] || { echo "Aborted deletion changed the account" >&2; exit 1; }
+echo "PASS deletion closes a provider approved before it, rejects pending applications and aborts if a provider appears meanwhile"
+
+# 3g. Quien fue administrador y moderó fotos puede eliminar su cuenta; moderated_by pasa a la lápida.
+rc_former_admin='e1000000-0000-4000-8000-000000000009'
+rc_sql "insert into auth.users (id, email) values ('$rc_former_admin', 'rc9@example.com');" >/dev/null
+as_user "$rc_former_admin" "select public.connectical_ensure_profile();" >/dev/null
+rc_media=$(rc_sql "insert into public.connectical_offer_media (offer_id, storage_key, url, content_type, byte_size, width, height, alt_text) values ('$rc_tour', 'offers/$rc_tour/rc-moderated.jpg', 'https://cdn.example/media/offers/$rc_tour/rc-moderated.jpg', 'image/jpeg', 2000, 1200, 900, 'Passeio') returning id;")
+rc_sql "update public.connectical_profiles set role = 'admin' where user_id = '$rc_former_admin';" >/dev/null
+as_user "$rc_former_admin" "select public.connectical_admin_set_media_moderation('$rc_media', 'approved', '');" >/dev/null
+rc_sql "update public.connectical_profiles set role = 'traveler' where user_id = '$rc_former_admin';" >/dev/null
+[ "$(rc_sql "select moderated_by from public.connectical_offer_media where id = '$rc_media';")" = "$rc_former_admin" ] || { echo "Photo not moderated by the admin" >&2; exit 1; }
+# La marca puesta a mano por otra sesión no abre el guardián: solo la propia cuenta y hacia una lápida.
+rc_fake_tomb='e1000000-0000-4000-8000-0000000000aa'
+rc_sql "insert into auth.users (id, email) values ('$rc_fake_tomb', 'deleted+$rc_fake_tomb@deleted.invalid');" >/dev/null
+if docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select set_config('request.jwt.claim.sub','$rc_traveler',false), set_config('connectical.account_deletion','$rc_former_admin',false); update public.connectical_offer_media set moderated_by = '$rc_fake_tomb' where id = '$rc_media';" >/dev/null 2>&1; then
+  echo "Another session moved moderated_by using the deletion flag" >&2; exit 1
+fi
+rc_sql "delete from auth.users where id = '$rc_fake_tomb';" >/dev/null
+[ "$(as_user "$rc_former_admin" "select public.connectical_delete_my_account('ELIMINAR');")" = 't' ] || { echo "A former admin who moderated photos could not delete the account" >&2; exit 1; }
+[ "$(rc_sql "select m.moderation_status || '|' || (u.email = 'deleted+' || u.id::text || '@deleted.invalid') from public.connectical_offer_media m join auth.users u on u.id = m.moderated_by where m.id = '$rc_media';")" = 'approved|true' ] || { echo "Moderation record not moved to the tombstone" >&2; exit 1; }
+echo "PASS a former admin who moderated photos can delete the account; the guard still refuses other sessions"
 
 # Anonymous catalog: visitors without a session read published, visible offers and their inventory.
 anon_read() { docker exec "$container" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "set role anon; $1" 2>&1 | tail -1; }

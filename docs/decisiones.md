@@ -21,6 +21,8 @@ toman aquí: solo se deja la mecánica lista y apagada o sin valores.
   guarda `list_subtotal_cents`, `discount_cents` y `promotion_id`. `subtotal_cents` sigue siendo lo que se cobra, así
   que los paneles financieros existentes no cambian.
 - **Versión de cotización:** `connectical-brl-v2-promo` solo cuando hay descuento; sin promoción sigue `connectical-brl-v1`.
+  Desde 202612050001 (RC 1.0) la promoción se aplica noche a noche y la versión con descuento es
+  `connectical-brl-v3-promo-nightly`; las cotizaciones y reservas anteriores conservan `v2-promo`.
 - **Abierto:** confirmar con proveedores reales el modelo de financiación; descuentos de plataforma (cupones) no existen.
 
 ## 2026-11-17 · Comisión en tres niveles con trazabilidad

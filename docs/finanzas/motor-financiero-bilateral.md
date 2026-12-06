@@ -721,7 +721,7 @@ de `supabase/checks/expected_schema_inventory.txt` y del procedimiento de produc
 | 33 | `…_fin_payouts_kpis.sql` | Payouts, KPIs v2, `provider_stats` v2 (drop + create), listado de liquidaciones del proveedor. | Pantallas de KPIs actualizadas en el mismo despliegue. |
 | 34 | `…_fin_legacy_cleanup.sql` (tras una versión estable) | Elimina `create_quote` de 5 argumentos, `connectical_margin_cents`, `DEMO_SERVICE_FEE_RATES` en servidor, `VALIDATE CONSTRAINT` del CHECK de `amount_cents`. | — |
 
-**Reservas existentes** (todas simuladas hoy): conservan `quote_version` `connectical-brl-v1`/`v2-promo`,
+**Reservas existentes** (todas simuladas hoy): conservan `quote_version` `connectical-brl-v1`/`v2-promo`/`v3-promo-nightly`,
 `fin_policy_id` null, procesamiento 0, `amount_cents = subtotal + fee`. Backfill de la 32: una fila `legacy_charge`
 por reserva con pago aprobado (`provider = amount − fee − commission`, `fee`, `commission`, `gateway = 0`,
 `simulated = payment_simulated`) y una `legacy_refund` por cada `connectical_refunds` prorrateada (§7.4); el CHECK
