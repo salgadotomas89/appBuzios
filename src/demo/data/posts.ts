@@ -59,16 +59,6 @@ const POSTS: PostSpec[] = [
   ['post-onda-1', 'est-onda', undefined, 'own_photo', 'post', false, 220, 160, '#7C3AED', 'home', 'Noche de pizzas en el hostel: ¡ven a conocer gente!', 'Noite da pizza no hostel: venha conhecer gente!'],
 ];
 
-function exampleUrl(source: DemoPostSource, id: string): string | undefined {
-  if (source === 'instagram') {
-    return `https://example.com/demo/instagram/${id}`;
-  }
-  if (source === 'tiktok') {
-    return `https://example.com/demo/tiktok/${id}`;
-  }
-  return undefined;
-}
-
 export function buildPosts(now: Date): DemoPost[] {
   return POSTS.map(([id, est, offer, source, kind, sponsored, hoursAgo, likes, tone, icon, es, pt]) => {
     const caption: Localized = { es, pt };
@@ -80,7 +70,6 @@ export function buildPosts(now: Date): DemoPost[] {
       caption,
       sponsored,
       kind,
-      externalUrl: exampleUrl(source, id),
       image: { kind: 'tone', tone, icon },
       likes,
       publishedAt: new Date(now.getTime() - hoursAgo * HOUR_MS).toISOString(),

@@ -1,6 +1,17 @@
 // Feed vertical a pantalla completa de historias y publicaciones (FlatList paginada).
-import { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, Linking, Pressable, Share, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/Icon';
 import { colors, radius } from '../../theme';
@@ -8,7 +19,7 @@ import type { DemoStore } from '../storeContract';
 import type { DemoLanguage, DemoPost } from '../types';
 import { copyFor, type TouristCopy } from './copy';
 import { useOfferDetail } from './OfferDetailScreen';
-import { demoLink, fromPrice, initials, isAvailable, money, realUnitsLeft, useTouristStore } from './pricing';
+import { demoLink, fromPrice, initials, isAvailable, money, promoInfo, realUnitsLeft, useTouristStore } from './pricing';
 import { Badge, IconButton, ToneArt, palette } from './ui';
 
 export type StoriesFeedScreenProps = {
@@ -25,9 +36,16 @@ const NETWORK: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTo
 export function StoriesFeedScreen({ language = 'pt', initialPostId, kind, onClose, onViewOrders }: StoriesFeedScreenProps) {
   const copy = copyFor(language);
   const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { store, revision } = useTouristStore();
   const detail = useOfferDetail();
+  // Cada página mide lo que mide el contenedor (onLayout): dentro de la pestaña, DemoApp ya descontó la barra
+  // superior y la inferior; a pantalla completa (Modal, con onClose) se respetan aquí las áreas seguras.
   const [height, setHeight] = useState(window.height);
+  const [measured, setMeasured] = useState(false);
+  const indexRef = useRef(0);
+  const topInset = onClose ? insets.top : 0;
+  const bottomInset = onClose ? insets.bottom : 0;
 
   const posts = useMemo(
     () => [...store.posts(kind ? { kind } : undefined)].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
@@ -35,22 +53,47 @@ export function StoriesFeedScreen({ language = 'pt', initialPostId, kind, onClos
     [store, revision, kind],
   );
   const initialIndex = Math.max(0, posts.findIndex(p => p.id === initialPostId));
+  if (!measured) indexRef.current = initialIndex;
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const h = Math.round(e.nativeEvent.layout.height);
-    if (h > 0) setHeight(h);
+    if (h > 0) {
+      setHeight(h);
+      setMeasured(true);
+    }
   }, []);
+
+  const onScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (height > 0) indexRef.current = Math.round(e.nativeEvent.contentOffset.y / height);
+    },
+    [height],
+  );
 
   const renderItem = useCallback(
     ({ item }: { item: DemoPost }) => (
-      <FeedItem post={item} height={height} store={store} revision={revision} copy={copy} language={language} onOpenOffer={detail.open} onClose={onClose} />
+      <FeedItem
+        post={item}
+        height={height}
+        topInset={topInset}
+        bottomInset={bottomInset}
+        store={store}
+        revision={revision}
+        copy={copy}
+        language={language}
+        onOpenOffer={detail.open}
+        onClose={onClose}
+      />
     ),
-    [height, store, revision, copy, language, detail.open, onClose],
+    [height, topInset, bottomInset, store, revision, copy, language, detail.open, onClose],
   );
 
   return (
     <View style={styles.screen} onLayout={onLayout}>
       <FlatList
+        // Si cambia la altura medida, se rehace la lista en la misma página (si no, el desplazamiento inicial queda
+        // calculado con la altura anterior y las páginas se ven cortadas).
+        key={`feed-${height}`}
         data={posts}
         keyExtractor={p => p.id}
         renderItem={renderItem}
@@ -58,7 +101,8 @@ export function StoriesFeedScreen({ language = 'pt', initialPostId, kind, onClos
         showsVerticalScrollIndicator={false}
         snapToInterval={height}
         decelerationRate="fast"
-        initialScrollIndex={initialIndex}
+        initialScrollIndex={Math.min(indexRef.current, Math.max(0, posts.length - 1))}
+        onMomentumScrollEnd={onScrollEnd}
         getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
         initialNumToRender={2}
         maxToRenderPerBatch={2}
@@ -73,6 +117,8 @@ export function StoriesFeedScreen({ language = 'pt', initialPostId, kind, onClos
 const FeedItem = memo(function FeedItemView({
   post,
   height,
+  topInset,
+  bottomInset,
   store,
   revision: _revision,
   copy,
@@ -82,6 +128,8 @@ const FeedItem = memo(function FeedItemView({
 }: {
   post: DemoPost;
   height: number;
+  topInset: number;
+  bottomInset: number;
   store: DemoStore;
   revision: number;
   copy: TouristCopy;
@@ -89,13 +137,13 @@ const FeedItem = memo(function FeedItemView({
   onOpenOffer: (offerId: string, originPostId?: string) => void;
   onClose?: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const establishment = store.establishment(post.establishmentId);
   const offer = post.offerId ? store.offer(post.offerId) : undefined;
   const quote = offer ? fromPrice(store, offer) : undefined;
   const liked = store.isLiked(post.id);
   const saved = offer ? store.isFavorite(offer.id) : false;
   const external = post.source === 'instagram' || post.source === 'tiktok';
+  const promo = offer ? promoInfo(offer, quote, store.today(), language) : ({ state: 'none' } as const);
   const network = NETWORK[post.source];
   const available = offer ? isAvailable(offer) : false;
   const likeCount = post.likes + (liked ? 1 : 0);
@@ -111,7 +159,7 @@ const FeedItem = memo(function FeedItemView({
       <View style={styles.shadeTop} pointerEvents="none" />
       <View style={styles.shadeBottom} pointerEvents="none" />
 
-      <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.top, { paddingTop: topInset + 8 }]}>
         <View style={styles.estRow}>
           <View style={[styles.avatar, { borderColor: post.kind === 'story' ? palette.promo : colors.onDark }]}>
             <Text style={styles.avatarText}>{establishment ? initials(establishment.name) : '?'}</Text>
@@ -139,22 +187,18 @@ const FeedItem = memo(function FeedItemView({
         <Action icon="share" label={copy.share} value={copy.share} onPress={share} />
       </View>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 18 }]}>
+      <View style={[styles.bottom, { paddingBottom: bottomInset + 18 }]}>
         <Text style={styles.caption}>{post.caption[language]}</Text>
 
-        {external && post.externalUrl ? (
-          <Pressable
-            onPress={() => Linking.openURL(post.externalUrl as string).catch(() => undefined)}
-            accessibilityRole="link"
-            accessibilityLabel={copy.viewOn(network)}
-            style={({ pressed }) => [styles.external, pressed && styles.pressed]}>
+        {external ? (
+          // Ejemplo sin enlace: en la versión final abrirá la publicación oficial del establecimiento.
+          <View style={styles.external} accessible accessibilityLabel={copy.externalExample(network)} testID="external-example">
             <Icon name="share" size={18} color={colors.text} />
             <View style={styles.flex}>
-              <Text style={styles.externalTitle}>{copy.viewOn(network)}</Text>
-              <Text style={styles.externalNote}>{copy.externalNote}</Text>
+              <Text style={styles.externalTitle}>{network}</Text>
+              <Text style={styles.externalNote}>{copy.externalExample(network)}</Text>
             </View>
-            <Icon name="chevron" size={18} color={colors.text} />
-          </Pressable>
+          </View>
         ) : null}
 
         {offer ? (
@@ -165,7 +209,9 @@ const FeedItem = memo(function FeedItemView({
               </Text>
               <Text style={styles.offerPrice}>{quote ? `${copy.from} ${money(quote.totalCents)}` : copy.unavailable}</Text>
               <View style={styles.offerMeta}>
-                {offer.promotion ? <Badge label={offer.promotion.label[language]} /> : null}
+                {promo.state === 'applied' ? <Badge label={promo.label} /> : null}
+                {promo.state === 'condition' ? <Text style={styles.condition}>{promo.label}</Text> : null}
+                {(offer.minAge ?? 0) >= 18 ? <Badge label="+18" tone="adult" /> : null}
                 <Text style={[styles.availability, !available && styles.unavailable]}>
                   {available
                     ? offer.priceMode === 'product'
@@ -233,6 +279,7 @@ const styles = StyleSheet.create({
   offerTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
   offerPrice: { marginTop: 2, fontSize: 15, fontWeight: '800', color: colors.dark },
   offerMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  condition: { fontSize: 11, fontWeight: '700', color: colors.sea },
   availability: { fontSize: 11, fontWeight: '700', color: colors.sea },
   unavailable: { color: palette.danger },
   cta: { minHeight: 48, minWidth: 104, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.accent },

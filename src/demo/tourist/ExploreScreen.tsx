@@ -158,7 +158,8 @@ export function ExploreScreen({ language = 'pt', initialRoot, initialCategoryId,
 
   return (
     <View style={styles.screen}>
-      <DemoRibbon copy={copy} style={{ paddingTop: insets.top + 5 }} />
+      {/* Como pestaña, DemoApp ya consume el área segura superior; a pantalla completa (Modal, onClose) se respeta aquí. */}
+      <DemoRibbon copy={copy} style={{ paddingTop: (onClose ? insets.top : 0) + 5 }} />
       <View style={styles.topBar}>
         {onClose ? <IconButton icon="chevron" flip label={copy.back} onPress={onClose} /> : null}
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>

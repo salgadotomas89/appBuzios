@@ -73,12 +73,10 @@ describe('datos ficticios', () => {
     expect(posts.length).toBeGreaterThanOrEqual(28);
     expect(posts.some(p => p.sponsored)).toBe(true);
     expect(store.posts({ kind: 'story' }).length).toBeGreaterThan(5);
+    // Sin enlaces externos inventados: Instagram/TikTok se muestran como ejemplo, sin abrir nada.
+    expect(posts.some(p => p.source === 'instagram' || p.source === 'tiktok')).toBe(true);
     for (const p of posts) {
-      if (p.source === 'instagram' || p.source === 'tiktok') {
-        expect(p.externalUrl).toMatch(/^https:\/\/example\.com\//);
-      } else {
-        expect(p.externalUrl).toBeUndefined();
-      }
+      expect(p.externalUrl).toBeUndefined();
     }
     expect(store.plans().map(p => p.monthlyPriceCents)).toEqual([0, 4990, 9990, 19990]);
   });

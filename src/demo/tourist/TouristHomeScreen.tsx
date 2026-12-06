@@ -131,8 +131,9 @@ export function TouristHomeScreen({
               </Text>
             </View>
           </View>
-          <Text style={styles.storyName} numberOfLines={1}>
-            {est?.name.replace(/\bDemo\b\s*/i, '') ?? ''}
+          {/* Nombre completo, con «Demo»: deja claro que el negocio es ficticio. */}
+          <Text style={styles.storyName} numberOfLines={2}>
+            {est?.name ?? ''}
           </Text>
         </Pressable>
       );
@@ -142,7 +143,8 @@ export function TouristHomeScreen({
 
   return (
     <View style={styles.screen}>
-      <DemoRibbon copy={copy} style={{ paddingTop: insets.top + 5 }} />
+      {/* Sin insets.top: DemoApp ya consume el área segura superior con su barra. */}
+      <DemoRibbon copy={copy} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         keyboardShouldPersistTaps="handled"
@@ -442,7 +444,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   storyInitials: { fontSize: 17, fontWeight: '800', color: colors.onDark },
-  storyName: { marginTop: 5, fontSize: 11, color: colors.text },
+  storyName: { marginTop: 5, fontSize: 11, lineHeight: 14, textAlign: 'center', color: colors.text },
   hList: { gap: 12, paddingHorizontal: 20, paddingBottom: 4 },
   vList: { gap: 12 },
   clockRow: {

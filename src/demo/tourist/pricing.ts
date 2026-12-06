@@ -36,9 +36,17 @@ export function isAvailable(offer: DemoOffer): boolean {
   return offer.priceMode === 'product' ? Boolean(firstVariantInStock(offer)) : Boolean(firstOpenDate(offer));
 }
 
-/** Unidades reales que quedan: cupo de la promoción de última hora o cupo de la primera fecha abierta / stock. */
+/** ¿Queda cupo de Flow Agora (última hora) a precio promocional? */
+export function lastMinuteActive(offer: DemoOffer): boolean {
+  return offer.promotion?.kind === 'last_minute' && (offer.promotion.remainingUnits ?? 0) > 0;
+}
+
+/**
+ * Unidades reales que quedan: cupo de la promoción de última hora mientras dure; agotada esa promoción, el cupo de
+ * la primera fecha abierta / stock (la oferta sigue a precio normal).
+ */
 export function realUnitsLeft(offer: DemoOffer): number {
-  if (offer.promotion?.remainingUnits != null) return offer.promotion.remainingUnits;
+  if (lastMinuteActive(offer)) return offer.promotion?.remainingUnits ?? 0;
   if (offer.priceMode === 'product') return (offer.variants ?? []).reduce((s, v) => s + v.stock, 0);
   const date = firstOpenDate(offer);
   return date ? offer.freeUnitsByDate?.[date] ?? 0 : 0;
@@ -73,6 +81,84 @@ export function fromPrice(store: DemoStore, offer: DemoOffer): DemoQuote | undef
 export function creditedReference(offer: DemoOffer, quote?: DemoQuote): number | undefined {
   if (offer.referencePriceCents == null || !quote?.referenceTotalCents) return undefined;
   return quote.referenceTotalCents > quote.totalCents ? quote.referenceTotalCents : undefined;
+}
+
+/** Reparte un total en n cuotas que suman EXACTAMENTE el total: las primeras llevan el centavo sobrante. */
+export function splitInstallments(totalCents: number, n: number): number[] {
+  const count = Math.max(1, Math.floor(n));
+  const base = Math.floor(totalCents / count);
+  const extra = totalCents - base * count;
+  return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/** «6x de R$ 10,00 (total R$ 60,00)» o, si no divide exacto, «2x de R$ 10,01 + 4x de R$ 10,00 (total R$ 60,02)». */
+export function installmentsLabel(totalCents: number, n: number): string {
+  const parts = splitInstallments(totalCents, n);
+  const high = parts[0];
+  const low = parts[parts.length - 1];
+  if (high === low) return `${parts.length}x de ${money(high)} (total ${money(totalCents)})`;
+  const highCount = parts.filter(v => v === high).length;
+  return `${highCount}x de ${money(high)} + ${parts.length - highCount}x de ${money(low)} (total ${money(totalCents)})`;
+}
+
+/** 'YYYY-MM-DD' → 'DD/MM'. */
+export function dayMonth(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
+}
+
+const pctText = (bps: number | undefined, language: DemoLanguage) => {
+  const value = String((bps ?? 0) / 100).replace('.', ',');
+  return language === 'es' ? `${value} %` : `${value}%`;
+};
+
+export type PromoInfo =
+  /** La cotización mostrada lleva el descuento: etiqueta de promoción y «tarifa promocional». */
+  | { state: 'applied'; label: string }
+  /** Hay promoción pero no aplica a esta selección: se muestra SOLO la condición, sin decir que el precio es promocional. */
+  | { state: 'condition'; label: string }
+  | { state: 'none' };
+
+/**
+ * Qué decir de la promoción de una oferta para una cotización concreta. Regla honesta: «tarifa promocional» y la
+ * etiqueta de promoción solo si el precio mostrado tiene descuento; si no, la condición para obtenerlo.
+ */
+export function promoInfo(offer: DemoOffer, quote: DemoQuote | undefined, today: string, language: DemoLanguage): PromoInfo {
+  const promo = offer.promotion;
+  if (!promo || promo.endsOn < today) return { state: 'none' };
+  if (quote?.promotionLabel) return { state: 'applied', label: promo.label[language] };
+  const es = language === 'es';
+  const pct = pctText(promo.valueBps, language);
+  switch (promo.kind) {
+    case 'last_minute':
+      // Agotado el cupo de última hora, la oferta sigue a precio normal: no se anuncia nada.
+      if ((promo.remainingUnits ?? 0) <= 0) return { state: 'none' };
+      return { state: 'condition', label: es ? `−${pct} solo hoy y mañana` : `−${pct} só hoje e amanhã` };
+    case 'early_booking': {
+      const n = promo.minDaysAhead ?? 14;
+      return {
+        state: 'condition',
+        label: es ? `−${pct} reservando con ${n} días de antelación` : `−${pct} reservando com ${n} dias de antecedência`,
+      };
+    }
+    case 'two_for_one':
+      return { state: 'condition', label: es ? 'Lleva 2 paga 1 a partir de 2 unidades' : 'Leve 2 pague 1 a partir de 2 unidades' };
+    case 'season':
+    case 'percent':
+    case 'fixed': {
+      const amount = promo.kind === 'fixed' ? `−${money(promo.valueCents ?? 0)}` : `−${pct}`;
+      if (promo.startsOn > today) {
+        return { state: 'condition', label: es ? `${amount} a partir del ${dayMonth(promo.startsOn)}` : `${amount} a partir de ${dayMonth(promo.startsOn)}` };
+      }
+      return {
+        state: 'condition',
+        label: es
+          ? `${amount} del ${dayMonth(promo.startsOn)} al ${dayMonth(promo.endsOn)}`
+          : `${amount} de ${dayMonth(promo.startsOn)} a ${dayMonth(promo.endsOn)}`,
+      };
+    }
+  }
+  return { state: 'none' };
 }
 
 const WEEKDAYS: Record<DemoLanguage, string[]> = {

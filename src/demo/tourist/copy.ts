@@ -87,8 +87,8 @@ const pt = {
   saved: 'Salvo',
   available: 'Disponível',
   unavailable: 'Sem vagas',
-  viewOn: (network: string) => `Ver no ${network}`,
-  externalNote: 'Abre o perfil oficial. Sem player nem download.',
+  externalExample: (network: string) =>
+    `Exemplo: conteúdo do ${network} do estabelecimento (na versão final abre a publicação oficial)`,
   ordersTitle: 'Meus pedidos',
   noOrders: 'Você ainda não tem reservas nem compras.',
   savingsTitle: 'Minha economia Flow',
@@ -210,8 +210,8 @@ const es: TouristCopy = {
   saved: 'Guardado',
   available: 'Disponible',
   unavailable: 'Sin cupo',
-  viewOn: (network: string) => `Ver en ${network}`,
-  externalNote: 'Abre el perfil oficial. Sin reproductor ni descarga.',
+  externalExample: (network: string) =>
+    `Ejemplo: contenido de ${network} del establecimiento (en la versión final abre la publicación oficial)`,
   ordersTitle: 'Mis pedidos',
   noOrders: 'Todavía no tienes reservas ni compras.',
   savingsTitle: 'Mi ahorro Flow',

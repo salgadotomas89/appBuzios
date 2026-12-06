@@ -205,7 +205,7 @@ describe('Pantallas del turista (DEMO)', () => {
     expect(allText(root)).toContain('Retira en la tienda del Centro');
   });
 
-  it('Feed: me gusta alternable, Instagram con enlace oficial y reserva con atribución', () => {
+  it('Feed: me gusta alternable, Instagram como ejemplo sin enlace y reserva con atribución', () => {
     const root = render(<StoriesFeedScreen initialPostId="p-insta" />);
     expect(allText(root)).toContain('Patrocinado');
     expect(allText(root)).toContain('41');
@@ -215,8 +215,11 @@ describe('Pantallas del turista (DEMO)', () => {
     press(byLabel(root, 'Curtido'));
     expect(mockStore.isLiked('p-insta')).toBe(false);
 
-    press(byLabel(root, 'Ver no Instagram'));
-    expect(Linking.openURL).toHaveBeenCalledWith('https://www.instagram.com/buzios_demo_exemplo');
+    // Sin abrir nada ni prometer el «perfil oficial»: solo el aviso de ejemplo.
+    expect(allText(root)).toContain('Exemplo: conteúdo do Instagram do estabelecimento (na versão final abre a publicação oficial)');
+    expect(allText(root)).not.toMatch(/perfil oficial/);
+    expect(root.findAll(n => n.props.accessibilityRole === 'link')).toHaveLength(0);
+    expect(Linking.openURL).not.toHaveBeenCalled();
 
     press(byLabel(root, 'Reservar: Passeio das 12 praias'));
     expect(allText(root)).toContain('Veio de uma publicação');

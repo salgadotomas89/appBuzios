@@ -1,5 +1,5 @@
 // Detalle de oferta + flujo de reserva/compra (detalle → revisión → comprobante) con navegación interna por estado.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
@@ -13,9 +13,11 @@ import {
   demoLink,
   INSTALLMENTS,
   initials,
+  installmentsLabel,
   money,
   openDates,
   PAYMENT_METHODS,
+  promoInfo,
   safeQuote,
   dateParts,
   shortDate,
@@ -32,11 +34,16 @@ export type OfferDetailProps = {
   language?: DemoLanguage;
   onClose?: () => void;
   onViewOrders?: () => void;
+  /**
+   * Botón atrás (Android) cuando el detalle va dentro de un Modal: el contenedor llama a `backRef.current()` y, si
+   * devuelve true, la pantalla ya retrocedió un paso (revisión → detalle) y no hay que cerrar.
+   */
+  backRef?: MutableRefObject<(() => boolean) | null>;
 };
 
 type Step = 'detail' | 'review' | 'receipt';
 
-export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onClose, onViewOrders }: OfferDetailProps) {
+export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onClose, onViewOrders, backRef }: OfferDetailProps) {
   const copy = copyFor(language);
   const insets = useSafeAreaInsets();
   const { store, revision } = useTouristStore();
@@ -47,6 +54,23 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
   const [order, setOrder] = useState<DemoOrder>();
   const [error, setError] = useState<string>();
   const [showLink, setShowLink] = useState(false);
+  // Bloquea el doble toque en «Confirmar»: el ref corta en el mismo ciclo, el estado deshabilita el botón.
+  const placingRef = useRef(false);
+  const [placing, setPlacing] = useState(false);
+
+  useEffect(() => {
+    if (!backRef) return undefined;
+    backRef.current = () => {
+      if (step === 'review') {
+        setStep('detail');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      backRef.current = null;
+    };
+  }, [backRef, step]);
 
   // Total final por medio de pago (lo que el turista ve antes de elegir).
   const quotes = useMemo(() => {
@@ -82,8 +106,10 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
   const link = demoLink('offer', offer.id);
   const title = offer.title[language];
   const ctaVerb = isProduct ? copy.buy : copy.reserve;
+  const promo = promoInfo(offer, selected, store.today(), language);
 
-  const dates = openDates(offer).slice(0, 14);
+  // Toda la ventana de venta (30 días): la reserva anticipada exige fechas a 7–14 días o más.
+  const dates = openDates(offer);
   const freeOnDate = input.serviceDate ? offer.freeUnitsByDate?.[input.serviceDate] ?? 0 : 0;
   const variant = offer.variants?.find(v => v.id === input.variantId);
   const maxQuantity = Math.max(1, Math.min(10, isProduct ? variant?.stock ?? 1 : freeOnDate || 1));
@@ -103,11 +129,16 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
   };
 
   const confirm = () => {
+    if (placingRef.current || order) return;
+    placingRef.current = true;
+    setPlacing(true);
     try {
       const placed = store.placeOrder({ ...input, originPostId });
       setOrder(placed);
       setStep('receipt');
     } catch (e) {
+      placingRef.current = false;
+      setPlacing(false);
       setError(errorMessage(e, copy));
     }
   };
@@ -210,7 +241,7 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
           <PrimaryButton
             label={`${copy.confirm} · ${money(selected.totalCents)}`}
             onPress={confirm}
-            disabled={adult && !ageConfirmed}
+            disabled={(adult && !ageConfirmed) || placing}
             style={styles.gapTop}
           />
         </ScrollView>
@@ -225,7 +256,8 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
         <ToneArt tone={offer.image.tone} icon={offer.image.icon} height={220} rounded={16} iconSize={44}>
           <View style={styles.heroBadges}>
             {category ? <Badge label={category.label[language]} tone="dark" /> : null}
-            {offer.promotion ? <Badge label={offer.promotion.label[language]} /> : null}
+            {promo.state === 'applied' ? <Badge label={promo.label} /> : null}
+            {promo.state === 'condition' ? <Badge label={promo.label} tone="dark" /> : null}
             {adult ? <Badge label={copy.adultsOnly} tone="adult" /> : null}
           </View>
           <View style={styles.heroDemo}>
@@ -268,8 +300,12 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
             <Text style={styles.reference} accessibilityLabel={`${copy.regularPrice} ${money(reference)}`}>
               {copy.regularPrice} <Text style={styles.struck}>{money(reference)}</Text>
             </Text>
-          ) : offer.promotion ? (
+          ) : promo.state === 'applied' ? (
             <Text style={styles.promoRate}>{copy.promoRate}</Text>
+          ) : promo.state === 'condition' ? (
+            <Text style={styles.promoCondition} testID="promo-condition">
+              {promo.label}
+            </Text>
           ) : null}
           <Text style={styles.bigPrice} testID="detail-total">
             {selected ? money(selected.totalCents) : '—'}
@@ -365,7 +401,7 @@ export function OfferDetailScreen({ offerId, originPostId, language = 'pt', onCl
                 <View style={[styles.radio, active && styles.radioOn]}>{active ? <View style={styles.radioDot} /> : null}</View>
                 <View style={styles.flex}>
                   <Text style={styles.methodName}>{copy.methods[m]}</Text>
-                  {n && q ? <Text style={styles.methodSub}>{copy.installments(n, money(Math.ceil(q.totalCents / n)))}</Text> : null}
+                  {n && q ? <Text style={styles.methodSub}>{installmentsLabel(q.totalCents, n)}</Text> : null}
                 </View>
                 <Text style={styles.methodTotal}>{q ? money(q.totalCents) : '—'}</Text>
               </Pressable>
@@ -440,11 +476,24 @@ export function OfferDetailModal({
   language,
   onClose,
   onViewOrders,
-}: Omit<OfferDetailProps, 'offerId' | 'onClose'> & { offerId: string | null | undefined; onClose: () => void }) {
+}: Omit<OfferDetailProps, 'offerId' | 'onClose' | 'backRef'> & { offerId: string | null | undefined; onClose: () => void }) {
+  const backRef = useRef<(() => boolean) | null>(null);
+  // Atrás de Android: en la revisión vuelve al detalle; en el detalle o el comprobante, cierra.
+  const onRequestClose = () => {
+    if (!backRef.current?.()) onClose();
+  };
   return (
-    <Modal visible={Boolean(offerId)} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible={Boolean(offerId)} animationType="slide" presentationStyle="fullScreen" onRequestClose={onRequestClose}>
       {offerId ? (
-        <OfferDetailScreen key={offerId} offerId={offerId} originPostId={originPostId} language={language} onClose={onClose} onViewOrders={onViewOrders} />
+        <OfferDetailScreen
+          key={offerId}
+          offerId={offerId}
+          originPostId={originPostId}
+          language={language}
+          onClose={onClose}
+          onViewOrders={onViewOrders}
+          backRef={backRef}
+        />
       ) : null}
     </Modal>
   );
@@ -488,6 +537,7 @@ const styles = StyleSheet.create({
   priceBlock: { marginTop: 16, padding: 16, borderRadius: 16, backgroundColor: colors.card },
   reference: { fontSize: 13, color: colors.muted },
   struck: { textDecorationLine: 'line-through' },
+  promoCondition: { fontSize: 12, fontWeight: '700', color: colors.sea },
   promoRate: { fontSize: 11, fontWeight: '800', color: palette.promo, letterSpacing: 0.5, textTransform: 'uppercase' },
   bigPrice: { marginTop: 4, fontSize: 32, fontWeight: '800', color: colors.dark, fontVariant: ['tabular-nums'] },
   priceNote: { marginTop: 2, fontSize: 12, color: colors.muted },

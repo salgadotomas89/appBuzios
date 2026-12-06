@@ -7,7 +7,7 @@ import { colors, radius } from '../../theme';
 import type { DemoStore } from '../storeContract';
 import type { DemoLanguage, DemoOffer } from '../types';
 import type { TouristCopy } from './copy';
-import { creditedReference, fromPrice, isAvailable, money, realUnitsLeft } from './pricing';
+import { creditedReference, fromPrice, isAvailable, lastMinuteActive, money, promoInfo, realUnitsLeft } from './pricing';
 
 export const palette = {
   ...colors,
@@ -274,11 +274,12 @@ export const OfferCard = memo(function OfferCardView({
   const available = isAvailable(offer);
   const title = offer.title[language];
   const priceLabel = quote ? `${copy.from} ${money(quote.totalCents)}` : copy.unavailable;
+  const promo = promoInfo(offer, quote, store.today(), language);
   const a11y = [
     title,
     establishment?.name,
     priceLabel,
-    offer.promotion?.label[language],
+    promo.state !== 'none' ? promo.label : undefined,
     sponsored ? copy.sponsored : undefined,
     available ? undefined : copy.unavailable,
   ]
@@ -295,7 +296,7 @@ export const OfferCard = memo(function OfferCardView({
       <View style={layout === 'row' ? ui.rowArt : undefined}>
         <ToneArt tone={offer.image.tone} icon={offer.image.icon} height={artHeight} rounded={layout === 'row' ? 8 : 0} iconSize={layout === 'wide' ? 30 : 22}>
           <View style={ui.cardBadges}>
-            {offer.promotion ? <Badge label={offer.promotion.label[language]} /> : null}
+            {promo.state === 'applied' ? <Badge label={promo.label} /> : null}
             {sponsored ? <Badge label={copy.sponsored} tone="sponsored" /> : null}
             {offer.minAge && offer.minAge >= 18 ? <Badge label="+18" tone="adult" /> : null}
           </View>
@@ -314,8 +315,9 @@ export const OfferCard = memo(function OfferCardView({
           {reference ? <Text style={ui.struck}>{money(reference)}</Text> : null}
           <Text style={ui.price}>{priceLabel}</Text>
         </View>
-        {!reference && offer.promotion ? <Text style={ui.promoRate}>{copy.promoRate}</Text> : null}
-        {offer.promotion?.kind === 'last_minute' && available ? (
+        {promo.state === 'applied' && !reference ? <Text style={ui.promoRate}>{copy.promoRate}</Text> : null}
+        {promo.state === 'condition' ? <Text style={ui.promoCondition}>{promo.label}</Text> : null}
+        {lastMinuteActive(offer) && promo.state === 'applied' && available ? (
           <Text style={ui.spots}>{copy.spotsLeft(realUnitsLeft(offer))}</Text>
         ) : null}
         {footer}
@@ -378,5 +380,6 @@ export const ui = StyleSheet.create({
   struck: { fontSize: 12, color: colors.muted, textDecorationLine: 'line-through' },
   price: { fontSize: 15, fontWeight: '800', color: colors.dark, fontVariant: ['tabular-nums'] },
   promoRate: { marginTop: 2, fontSize: 10, fontWeight: '700', color: palette.promo, textTransform: 'uppercase', letterSpacing: 0.4 },
+  promoCondition: { marginTop: 2, fontSize: 11, fontWeight: '700', color: colors.sea },
   spots: { marginTop: 4, fontSize: 11, fontWeight: '700', color: palette.danger },
 });
