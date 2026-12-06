@@ -18,8 +18,9 @@ dirección técnica; ningún componente crítico se certifica sin auditoría ind
 | Turista: portada, categorías, Ofertas Flow, Agora, detalle con total por medio, compra/reserva con QR, stories, pedidos, Mi ahorro | Hecho | `src/demo/tourist/` (21 pruebas, QR verificado con lector independiente) |
 | Negocio: panel, estadísticas demostrativas, Flow Finanças, alta con liquidación previa, planes, panel CEO | Hecho | `src/demo/provider/` (9 pruebas) |
 | Contenedor DEMO, entrada separada, aislamiento de producción | Hecho | `index.demo.js`, prueba de no-importación |
-| APK Android firmado con clave de laboratorio | Compilado; pendiente de recompilar con las correcciones | paquete `com.buziosflow.demo`, certificado `209b89f1…`, sin URL ni claves de producción |
-| Auditoría independiente de la demo | Hecha: 1 bloqueante, 2 altos | Correcciones en curso |
+| APK Android firmado con clave de laboratorio | Hecho (`e870b4d`) | `BuziosFlow-DEMO-20261206-e870b4d-LAB-firma.apk`, SHA-256 `21dc21be…31bab3`, paquete `com.buziosflow.demo`, certificado `209b89f1…`, sin URL ni claves de producción |
+| Auditoría independiente de la demo | Hecha: 1 bloqueante, 2 altos, 15 hallazgos | Los 15 corregidos (428 pruebas) |
+| Revisión visual en simulador iOS (recorrido automático `DemoTourUITests`) | Hecha | Corregidos: carruseles horizontales invisibles, tarjeta de fila estirada, chips seleccionados ilegibles en el encabezado de Negocio. Capturas en `demo/capturas/` |
 | Instalación en iPhone | **Bloqueado** | Requiere que Christopher inicie sesión con su Apple ID en Xcode («Personal Team», 7 días) o cuenta de empresa para TestFlight |
 | Prueba en teléfono físico | Pendiente | Requiere el teléfono de Christopher |
 

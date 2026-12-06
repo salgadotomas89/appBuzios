@@ -55,6 +55,9 @@ ditto -c -k --keepParent "$app" "$zip"
 demo_publish "$zip" "BuziosFlow-DEMO-$(date +%Y%m%d)-$sha-iOS-$mode.app.zip"
 rm -f "$zip"
 
+if [ "$mode" = sim ] && [ -z "${BUZIOS_SIM_ID:-}" ]; then
+  echo "Aviso: no se instaló en ningún simulador (defina BUZIOS_SIM_ID=<UDID> para instalar y abrir la demo)." >&2
+fi
 if [ "$mode" = sim ] && [ -n "${BUZIOS_SIM_ID:-}" ]; then
   xcrun simctl boot "$BUZIOS_SIM_ID" 2>/dev/null || true
   xcrun simctl install "$BUZIOS_SIM_ID" "$app" && xcrun simctl launch "$BUZIOS_SIM_ID" "$bundle_id"
