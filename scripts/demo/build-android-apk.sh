@@ -8,6 +8,7 @@
 # La contraseña de la clave se lee de su archivo .pass y llega a Gradle por variables ORG_GRADLE_PROJECT_* (no
 # aparece en la línea de comandos ni en archivos del repositorio). Nunca se imprime.
 set -eu
+DEMO_MIN_FREE_GB=${DEMO_MIN_FREE_GB:-10}
 . "$(dirname "$0")/common.sh"
 clean=false
 [ "${1:-}" = "--clean" ] && clean=true

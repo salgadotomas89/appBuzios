@@ -5,7 +5,8 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 lab="$HOME/LaboratorioBuziosFlow"
 demo_env="$lab/app-demo.env"
 out_dir="$HOME/Documents/BUZIOS-FLOW-1.0-RELEASE-CANDIDATE/demo"
-min_free_gb=15
+# Auditoría del Mac (06-12-2026): Android necesita 2–4 GB e iOS 5–8 GB; nunca por debajo de 10 GB libres.
+min_free_gb=${DEMO_MIN_FREE_GB:-15}
 
 # Mac compartido con otro proyecto: no compilar con la pausa activa ni con poco disco.
 demo_preflight() {
