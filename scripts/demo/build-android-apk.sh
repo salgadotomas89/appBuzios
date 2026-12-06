@@ -47,7 +47,7 @@ apk="$repo/android/app/build/outputs/apk/release/app-release.apk"
 badging=$("$build_tools/aapt2" dump badging "$apk")
 echo "$badging" | grep -q "package: name='com.buziosflow.demo'" || { echo "Paquete inesperado" >&2; exit 1; }
 echo "$badging" | grep -q "application-label:'Búzios Flow DEMO'" || { echo "Etiqueta inesperada" >&2; exit 1; }
-cert=$("$build_tools/apksigner" verify --print-certs "$apk" | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')
+cert=$("$build_tools/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest/ {print $NF; exit}')
 [ "$cert" = "$lab_cert_sha256" ] || { echo "El APK no está firmado con la clave de laboratorio ($cert)" >&2; exit 1; }
 echo "Paquete com.buziosflow.demo, etiqueta «Búzios Flow DEMO», firma de laboratorio $cert"
 
